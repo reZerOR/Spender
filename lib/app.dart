@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/providers/app_providers.dart';
 import 'core/router/app_router.dart';
+import 'core/services/home_widget_sync_service.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/liquid_glass_surface.dart';
 
@@ -16,15 +19,39 @@ class ExpenseTrackApp extends ConsumerStatefulWidget {
 class _ExpenseTrackAppState extends ConsumerState<ExpenseTrackApp>
     with WidgetsBindingObserver {
   bool _checkedInitialLock = false;
+  StreamSubscription<Uri?>? _widgetClickSub;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _initWidgetLinks();
+  }
+
+  Future<void> _initWidgetLinks() async {
+    final initial = await HomeWidgetSyncService.getInitialLaunchUri();
+    if (initial != null && mounted) {
+      _handleWidgetUri(initial);
+    }
+    _widgetClickSub = HomeWidgetSyncService.widgetClicks.listen((uri) {
+      if (uri != null && mounted) {
+        _handleWidgetUri(uri);
+      }
+    });
+  }
+
+  void _handleWidgetUri(Uri uri) {
+    if (uri.host == 'quickadd') {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ref.read(appRouterProvider).go('/home?quickAdd=expense');
+      });
+    }
   }
 
   @override
   void dispose() {
+    _widgetClickSub?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

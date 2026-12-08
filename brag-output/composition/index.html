@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>Spendar — Actual UI Launch Video</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="24.0" data-width="1920" data-height="1080" data-fps="30">
+      <!-- Music & Beat-Locked SFX -->
+      <audio id="audio-music" src="assets/music/happy-beats-business-moves-vol-11-by-ende-dot-app.mp3" data-start="0" data-duration="24.0" data-volume="0.34" data-fade-in="0.25" data-fade-out="1.2" preload="auto"></audio>
+      <audio id="sfx-s1-drop" src="assets/sfx/impactSoft_medium_001.ogg" data-start="1.45" data-duration="0.18" data-volume="0.28" preload="auto"></audio>
+      <audio id="sfx-s2-reel" src="assets/sfx/card-slide-1.ogg" data-start="2.20" data-duration="0.60" data-volume="0.22" preload="auto"></audio>
+      <audio id="sfx-s2-tick" src="assets/sfx/click_002.ogg" data-start="3.55" data-duration="0.01" data-volume="0.28" preload="auto"></audio>
+      <audio id="sfx-s3-fan" src="assets/sfx/impactSoft_medium_004.ogg" data-start="4.50" data-duration="0.14" data-volume="0.28" preload="auto"></audio>
+      <audio id="sfx-s4-whip" src="assets/sfx/impactSoft_medium_002.ogg" data-start="8.00" data-duration="0.13" data-volume="0.26" preload="auto"></audio>
+      <audio id="sfx-k1" src="assets/sfx/click_003.ogg" data-start="10.00" data-duration="0.01" data-volume="0.32" preload="auto"></audio>
+      <audio id="sfx-k5" src="assets/sfx/click_002.ogg" data-start="10.50" data-duration="0.01" data-volume="0.32" preload="auto"></audio>
+      <audio id="sfx-k0" src="assets/sfx/click_005.ogg" data-start="11.00" data-duration="0.01" data-volume="0.32" preload="auto"></audio>
+      <audio id="sfx-save" src="assets/sfx/bong_001.ogg" data-start="11.75" data-duration="0.12" data-volume="0.28" preload="auto"></audio>
+      <audio id="sfx-s5-rise" src="assets/sfx/card-slide-1.ogg" data-start="15.00" data-duration="0.60" data-volume="0.24" preload="auto"></audio>
+      <audio id="sfx-s6-glass" src="assets/sfx/switch_007.ogg" data-start="17.75" data-duration="0.61" data-volume="0.28" preload="auto"></audio>
+      <audio id="sfx-s7-bell" src="assets/sfx/impactBell_heavy_000.ogg" data-start="22.65" data-duration="0.90" data-volume="0.24" preload="auto"></audio>
+      <audio id="sfx-s7-click" src="assets/sfx/click_003.ogg" data-start="23.15" data-duration="0.01" data-volume="0.30" preload="auto"></audio>
+
+      <!-- SCENE 1A (0.0 - 0.72s): White + Ready -->
+      <div class="scene-layer canvas-white" id="s1a">
+        <div class="center-stage"><div class="hero-word word-grad" id="s1a-word">Ready</div></div>
+      </div>
+
+      <!-- SCENE 1B (0.72 - 1.45s): White + to track every taka -->
+      <div class="scene-layer canvas-white" id="s1b">
+        <div class="center-stage"><div class="phrase-bold" id="s1b-word">to track every taka</div></div>
+      </div>
+
+      <!-- SCENE 1C (1.45 - 2.20s): Gradient Grid + effortlessly? -->
+      <div class="scene-layer canvas-grad-grid" id="s1c">
+        <div class="arch-grid"></div>
+        <div class="grid-node" style="left: 483px; top: 383px;"></div>
+        <div class="grid-node" style="left: 863px; top: 383px;"></div>
+        <div class="grid-node" style="left: 1243px; top: 383px;"></div>
+        <div class="grid-node" style="left: 1623px; top: 383px;"></div>
+        <div class="grid-node" style="left: 483px; top: 683px;"></div>
+        <div class="grid-node" style="left: 863px; top: 683px;"></div>
+        <div class="grid-node" style="left: 1243px; top: 683px;"></div>
+        <div class="grid-node" style="left: 1623px; top: 683px;"></div>
+        <div class="center-stage"><div class="word-white" id="s1c-word">effortlessly?</div></div>
+      </div>
+
+      <!-- SCENE 2 (2.20 - 4.50s): Vertical Slot Reel -->
+      <div class="scene-layer canvas-white" id="s2">
+        <div class="center-stage">
+          <div class="reel-row">
+            <span class="reel-static">Your</span>
+            <div class="reel-icon-badge" data-layout-ignore><img id="reel-logo" src="assets/spender_mark.png" alt="Spendar" data-start="2.2" data-duration="2.3" /></div>
+            <div class="reel-window" data-layout-ignore>
+              <div class="reel-track" id="reel-track">
+                <div class="reel-item">Budgets</div>
+                <div class="reel-item">Goals</div>
+                <div class="reel-item">Udhar</div>
+                <div class="reel-item">Expenses</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SCENE 3 (4.50 - 8.00s): Gradient Grid + 3 Fanned Actual UI Screens -->
+      <div class="scene-layer canvas-grad-grid" id="s3">
+        <div class="arch-grid"></div>
+        <div class="center-stage">
+          <div class="fan-stage">
+            <div class="fan-label" id="s3-left">Track</div>
+            <div class="fan-cards-wrap" data-layout-ignore>
+              <div class="fan-card" id="fan-left"><img id="img-fan-left" src="assets/screens/05_budgets_light.png" alt="Monthly Budgets" /></div>
+              <div class="fan-card" id="fan-center"><img id="img-fan-center" src="assets/screens/01_home_light.png" alt="Home Screen" /></div>
+              <div class="fan-card" id="fan-right"><img id="img-fan-right" src="assets/screens/03_people_light.png" alt="People Udhar" /></div>
+            </div>
+            <div class="fan-label" id="s3-right">what matters</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SCENE 4A (8.00 - 8.75s): Giant "Log" Whip Zoom -->
+      <div class="scene-layer canvas-white" id="s4a">
+        <div class="center-stage"><div class="giant-whip" id="s4a-word">Log</div></div>
+      </div>
+
+      <!-- SCENE 4B (8.75 - 13.80s): 3D Phone Zoomed onto ACTUAL Quick Add Keypad Flow -->
+      <div class="scene-layer canvas-cream" id="s4b">
+        <div class="split-stage">
+          <div class="left-copy" id="s4-copy">
+            <div class="tag-pill" data-layout-ignore>2-Second Logging</div>
+            <h2 class="split-h2">Log expenses in two seconds.</h2>
+            <p class="split-sub">Real built-in keypad, one-tap presets, and instant balance updates.</p>
+          </div>
+          <div class="right-3d-zone">
+            <div class="phone-rig" id="qa-phone-rig" data-layout-ignore>
+              <div class="phone-shell">
+                <div class="phone-viewport">
+                  <img class="real-screen-img" id="qa-img-0" src="assets/screens/08_quickadd_open.png" alt="Quick Add" />
+                  <img class="real-screen-img" id="qa-img-1" src="assets/screens/08_quickadd_1.png" alt="Quick Add 1" />
+                  <img class="real-screen-img" id="qa-img-15" src="assets/screens/08_quickadd_15.png" alt="Quick Add 15" />
+                  <img class="real-screen-img" id="qa-img-150" src="assets/screens/08b_quickadd_150.png" alt="Quick Add 150" />
+                  <img class="real-screen-img" id="qa-img-saved" src="assets/screens/08c_home_saved.png" alt="Saved Confirmation" />
+                  <div class="tap-ring" id="qa-tap-ring" style="left: 44px; top: 678px;"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SCENE 5A (13.80 - 15.05s): White Rising Curve ("Safe to Spend") -->
+      <div class="scene-layer canvas-white" id="s5a">
+        <div class="center-stage">
+          <div class="curve-hero">
+            <div class="curve-stat">
+              <div class="curve-num">৳ 390.16</div>
+              <div class="curve-sub">Safe to spend today</div>
+            </div>
+            <svg width="420" height="230" viewBox="0 0 420 230" fill="none">
+              <path id="trend-line" d="M 24 195 C 120 182, 165 135, 235 128 C 295 122, 330 68, 386 32" stroke="#1d6b5d" stroke-width="14" stroke-linecap="round" stroke-dasharray="520" stroke-dashoffset="520" />
+              <polyline id="trend-arrow" points="354,28 390,30 384,66" stroke="#cc785c" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- SCENE 5B (15.05 - 17.60s): 3 Actual Screens — Budgets, Goals, Analytics -->
+      <div class="scene-layer canvas-cream" id="s5b">
+        <div style="position: absolute; top: 64px; left: 0; right: 0; text-align: center;">
+          <h2 style="font-family: Georgia, serif; font-size: 56px; font-weight: 600; color: #141413;">Budgets, Savings Goals &amp; Clarity Analytics</h2>
+        </div>
+        <div class="trio-stage" style="padding-top: 90px;" data-layout-ignore>
+          <div class="screen-frame-tall" id="trio-1"><img id="img-trio-1" src="assets/screens/05_budgets_light.png" alt="Monthly Budgets" /></div>
+          <div class="screen-frame-tall" id="trio-2"><img id="img-trio-2" src="assets/screens/06_goals_light.png" alt="Savings Goals" /></div>
+          <div class="screen-frame-tall" id="trio-3"><img id="img-trio-3" src="assets/screens/09_analytics_light.png" alt="Analytics Heatmap" /></div>
+        </div>
+      </div>
+
+      <!-- SCENE 6 (17.60 - 21.00s): Obsidian Dark 4-Corner Liquid Glass Screens -->
+      <div class="scene-layer canvas-dark" id="s6">
+        <div class="corner-glass-card" id="glass-tl" style="left: 70px; top: -110px;" data-layout-ignore><img id="img-glass-tl" src="assets/screens/10_home_glass_dark.png" alt="Home Glass Dark" /></div>
+        <div class="corner-glass-card" id="glass-tr" style="right: 70px; top: -110px;" data-layout-ignore><img id="img-glass-tr" src="assets/screens/11_budgets_glass_dark.png" alt="Budgets Glass Dark" /></div>
+        <div class="corner-glass-card" id="glass-bl" style="left: 70px; bottom: -110px;" data-layout-ignore><img id="img-glass-bl" src="assets/screens/12_people_glass_dark.png" alt="People Glass Dark" /></div>
+        <div class="corner-glass-card" id="glass-br" style="right: 70px; bottom: -110px;" data-layout-ignore><img id="img-glass-br" src="assets/screens/13_wallets_glass_dark.png" alt="Wallets Glass Dark" /></div>
+        <div class="center-stage">
+          <div class="backed-center" id="backed-center">
+            <h2 class="backed-title">Backed by <span class="backed-accent">real clarity</span></h2>
+          </div>
+        </div>
+      </div>
+
+      <!-- SCENE 7A (21.00 - 22.10s): Gradient Whip "Get Started ->" -->
+      <div class="scene-layer canvas-grad-grid" id="s7a">
+        <div class="center-stage">
+          <div id="s7a-wrap" style="display: flex; align-items: center; gap: 36px;">
+            <span class="word-white" style="font-size: 124px;">Get Started</span>
+            <svg width="110" height="84" viewBox="0 0 110 84" fill="none"><path d="M12 42H94M94 42L62 10M94 42L62 74" stroke="#ffffff" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- SCENE 7B (22.10 - 24.00s): White Outro + Animated Cursor Click -->
+      <div class="scene-layer canvas-white" id="s7b">
+        <div class="center-stage">
+          <div class="cta-center" id="s7b-cta">
+            <div class="cta-logo-box" data-layout-ignore><img id="outro-logo" src="assets/spender_mark.png" alt="Spendar" data-start="21.95" data-duration="2.05" /></div>
+            <h2 class="cta-headline">Track every taka, privately.</h2>
+            <p class="cta-sub">Expenses, budgets, goals &amp; udhar &mdash; all in your pocket.</p>
+            <div class="cta-pill-btn" id="cta-pill-btn">Start with Spendar</div>
+            <svg class="cursor-pointer" id="outro-cursor" style="left: 520px; top: 430px;" viewBox="0 0 36 36" fill="none">
+              <path d="M5 3L16 32L20 20L32 16L5 3Z" fill="#ffffff" stroke="#141413" stroke-width="2.6" stroke-linejoin="round"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      window.__timelines = window.__timelines || {};
+      const tl = gsap.timeline({ paused: true });
+
+      // Deterministic initial state: Frame 0 shows crisp white "Ready"
+      gsap.set(["#s1b", "#s1c", "#s2", "#s3", "#s4a", "#s4b", "#s5a", "#s5b", "#s6", "#s7a", "#s7b"], { autoAlpha: 0 });
+      gsap.set("#s1a", { autoAlpha: 1 });
+      gsap.set("#s1a-word", { scale: 0.96, opacity: 1 });
+      gsap.set(["#qa-img-1", "#qa-img-15", "#qa-img-150", "#qa-img-saved"], { opacity: 0 });
+      gsap.set("#qa-img-0", { opacity: 1 });
+      gsap.set("#qa-tap-ring", { opacity: 0, scale: 0.5 });
+
+      // SCENE 1 (0.00 - 2.20s)
+      tl.to("#s1a-word", { scale: 1.08, duration: 0.68, ease: "power2.out" }, 0.02)
+        .set("#s1a", { autoAlpha: 0 }, 0.72)
+        .set("#s1b", { autoAlpha: 1 }, 0.72)
+        .fromTo("#s1b-word", { scale: 0.9, opacity: 0.2 }, { scale: 1.04, opacity: 1, duration: 0.65, ease: "power3.out" }, 0.72)
+        .set("#s1b", { autoAlpha: 0 }, 1.45)
+        .set("#s1c", { autoAlpha: 1 }, 1.45)
+        .fromTo("#s1c-word", { scale: 0.85, opacity: 0.2 }, { scale: 1.05, opacity: 1, duration: 0.65, ease: "power3.out" }, 1.45)
+        .set("#s1c", { autoAlpha: 0 }, 2.20);
+
+      // SCENE 2 (2.20 - 4.50s): Vertical Slot Reel
+      tl.set("#s2", { autoAlpha: 1 }, 2.20)
+        .to("#reel-track", { y: -112, duration: 0.22, ease: "power3.inOut" }, 2.45)
+        .to("#reel-track", { y: -224, duration: 0.22, ease: "power3.inOut" }, 2.85)
+        .to("#reel-track", { y: -336, duration: 0.24, ease: "back.out(1.4)" }, 3.25)
+        .set("#s2", { autoAlpha: 0 }, 4.50);
+
+      // SCENE 3 (4.50 - 8.00s): Brand Gradient + 3 Fanned Actual UI Screens
+      tl.set("#s3", { autoAlpha: 1 }, 4.50)
+        .fromTo("#s3-left", { x: 120, opacity: 0 }, { x: 0, opacity: 1, duration: 0.55, ease: "power3.out" }, 4.55)
+        .fromTo("#s3-right", { x: -120, opacity: 0 }, { x: 0, opacity: 1, duration: 0.55, ease: "power3.out" }, 4.55)
+        .fromTo("#fan-center", { scale: 0.78, opacity: 0 }, { scale: 1.04, opacity: 1, duration: 0.55, ease: "power3.out" }, 4.60)
+        .fromTo("#fan-left", { x: 0, rotationY: 0, rotationZ: 0, opacity: 0 }, { x: -195, rotationY: 16, rotationZ: -7, scale: 0.92, opacity: 1, duration: 0.7, ease: "power3.out" }, 4.80)
+        .fromTo("#fan-right", { x: 0, rotationY: 0, rotationZ: 0, opacity: 0 }, { x: 195, rotationY: -16, rotationZ: 7, scale: 0.92, opacity: 1, duration: 0.7, ease: "power3.out" }, 4.80)
+        .to(".fan-cards-wrap", { scale: 1.06, duration: 2.2, ease: "sine.inOut" }, 5.55)
+        .set("#s3", { autoAlpha: 0 }, 8.00);
+
+      // SCENE 4A (8.00 - 8.75s): Giant "Log" Whip Zoom
+      tl.set("#s4a", { autoAlpha: 1 }, 8.00)
+        .fromTo("#s4a-word", { scale: 0.9, opacity: 1 }, { scale: 5.5, opacity: 0.05, duration: 0.72, ease: "power3.in" }, 8.02)
+        .set("#s4a", { autoAlpha: 0 }, 8.75);
+
+      // SCENE 4B (8.75 - 13.80s): 3D Phone Zoom onto Actual QuickAdd UI
+      tl.set("#s4b", { autoAlpha: 1 }, 8.75)
+        .fromTo("#s4-copy", { x: -36, opacity: 0 }, { x: 0, opacity: 1, duration: 0.55, ease: "power3.out" }, 8.80)
+        .fromTo("#qa-phone-rig", { rotationY: -22, rotationX: 8, scale: 0.92, y: 20, opacity: 0.3 }, { rotationY: 8, rotationX: 5, scale: 1.34, y: -175, opacity: 1, duration: 0.95, ease: "power3.out" }, 8.75)
+        // Live real keypad press sequence: 1 -> 5 -> 0
+        .to("#qa-phone-rig", { scale: 1.36, rotationY: 6, duration: 1.9, ease: "sine.inOut" }, 9.75)
+        .set("#qa-tap-ring", { left: 32, top: 644, opacity: 1, scale: 0.55 }, 10.00)
+        .to("#qa-tap-ring", { opacity: 0, scale: 1.35, duration: 0.32, ease: "power2.out" }, 10.00)
+        .set("#qa-img-0", { opacity: 0 }, 10.00)
+        .set("#qa-img-1", { opacity: 1 }, 10.00)
+
+        .set("#qa-tap-ring", { left: 162, top: 700, opacity: 1, scale: 0.55 }, 10.50)
+        .to("#qa-tap-ring", { opacity: 0, scale: 1.35, duration: 0.32, ease: "power2.out" }, 10.50)
+        .set("#qa-img-1", { opacity: 0 }, 10.50)
+        .set("#qa-img-15", { opacity: 1 }, 10.50)
+
+        .set("#qa-tap-ring", { left: 162, top: 810, opacity: 1, scale: 0.55 }, 11.00)
+        .to("#qa-tap-ring", { opacity: 0, scale: 1.35, duration: 0.32, ease: "power2.out" }, 11.00)
+        .set("#qa-img-15", { opacity: 0 }, 11.00)
+        .set("#qa-img-150", { opacity: 1 }, 11.00)
+
+        // Tap Save & pull back to reveal genuine saved snackbar screenshot
+        .to("#qa-phone-rig", { rotationY: -9, rotationX: 3, scale: 0.96, y: 0, duration: 0.75, ease: "power3.out" }, 11.75)
+        .set("#qa-img-150", { opacity: 0 }, 11.78)
+        .set("#qa-img-saved", { opacity: 1 }, 11.78)
+        .set("#s4b", { autoAlpha: 0 }, 13.80);
+
+      // SCENE 5A (13.80 - 15.05s): White Rising Curve
+      tl.set("#s5a", { autoAlpha: 1 }, 13.80)
+        .to("#trend-line", { strokeDashoffset: 0, duration: 0.85, ease: "power2.out" }, 13.85)
+        .fromTo("#trend-arrow", { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.25, ease: "back.out(2)" }, 14.55)
+        .set("#s5a", { autoAlpha: 0 }, 15.05);
+
+      // SCENE 5B (15.05 - 17.60s): 3 Actual Screens — Budgets, Goals, Analytics
+      tl.set("#s5b", { autoAlpha: 1 }, 15.05)
+        .fromTo("#trio-1", { y: 80, rotationY: 14, opacity: 0 }, { y: 0, rotationY: 10, opacity: 1, duration: 0.6, ease: "power3.out" }, 15.08)
+        .fromTo("#trio-2", { y: 110, scale: 1.06, opacity: 0 }, { y: -12, scale: 1.06, opacity: 1, duration: 0.6, ease: "power3.out" }, 15.20)
+        .fromTo("#trio-3", { y: 80, rotationY: -14, opacity: 0 }, { y: 0, rotationY: -10, opacity: 1, duration: 0.6, ease: "power3.out" }, 15.32)
+        .to(".trio-stage", { scale: 1.04, duration: 1.8, ease: "sine.inOut" }, 15.65)
+        .set("#s5b", { autoAlpha: 0 }, 17.60);
+
+      // SCENE 6 (17.60 - 21.00s): Obsidian 4-Corner Exploded Liquid Glass Dark Screens
+      tl.set("#s6", { autoAlpha: 1 }, 17.60)
+        .fromTo("#backed-center", { scale: 0.88, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.55, ease: "power3.out" }, 17.65)
+        .fromTo("#glass-tl", { x: -160, y: -140, rotationZ: -16, opacity: 0 }, { x: 0, y: 0, rotationZ: -10, opacity: 1, duration: 0.75, ease: "power3.out" }, 17.75)
+        .fromTo("#glass-tr", { x: 160, y: -140, rotationZ: 16, opacity: 0 }, { x: 0, y: 0, rotationZ: 10, opacity: 1, duration: 0.75, ease: "power3.out" }, 17.78)
+        .fromTo("#glass-bl", { x: -160, y: 140, rotationZ: 14, opacity: 0 }, { x: 0, y: 0, rotationZ: 8, opacity: 1, duration: 0.75, ease: "power3.out" }, 17.81)
+        .fromTo("#glass-br", { x: 160, y: 140, rotationZ: -14, opacity: 0 }, { x: 0, y: 0, rotationZ: -8, opacity: 1, duration: 0.75, ease: "power3.out" }, 17.84)
+        .to("#backed-center", { scale: 1.04, duration: 2.2, ease: "sine.inOut" }, 18.60)
+        .set("#s6", { autoAlpha: 0 }, 21.00);
+
+      // SCENE 7A (21.00 - 21.95s): Gradient Whip "Get Started ->"
+      tl.set("#s7a", { autoAlpha: 1 }, 21.00)
+        .fromTo("#s7a-wrap", { x: 640 }, { x: -640, duration: 0.93, ease: "power2.inOut" }, 21.00)
+        .set("#s7a", { autoAlpha: 0 }, 21.95);
+
+      // SCENE 7B (21.95 - 24.00s): White Outro + Animated Cursor Click
+      tl.set("#s7b", { autoAlpha: 1 }, 21.95)
+        .fromTo("#s7b-cta", { scale: 0.95, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.45, ease: "power3.out" }, 21.96)
+        .fromTo("#outro-cursor", { x: 160, y: 140, opacity: 0 }, { x: -24, y: -42, opacity: 1, duration: 0.65, ease: "power3.out" }, 22.45)
+        .to("#cta-pill-btn", { scale: 0.93, duration: 0.12, ease: "power2.in" }, 23.15)
+        .to("#cta-pill-btn", { scale: 1.0, duration: 0.22, ease: "back.out(2)" }, 23.27)
+        .to("#outro-cursor", { scale: 0.88, duration: 0.12 }, 23.15)
+        .to("#outro-cursor", { scale: 1.0, duration: 0.22 }, 23.27);
+
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

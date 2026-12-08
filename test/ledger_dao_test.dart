@@ -290,4 +290,109 @@ void main() {
     expect(restoredWallets.length, 1);
     expect(restoredWallets.first.currentBalance, 20000);
   });
+
+  test('budgets, recurring pay/skip, goals, and quick templates round-trip cleanly', () async {
+    final cashId = await ledger.createWallet(
+      name: 'Cash',
+      type: WalletType.cash,
+      initialBalance: 100000,
+      colorHex: 0xFFCC785C,
+      iconName: 'cash',
+    );
+    final bankId = await ledger.createWallet(
+      name: 'Bank',
+      type: WalletType.bank,
+      initialBalance: 200000,
+      colorHex: 0xFF3E9454,
+      iconName: 'bank',
+    );
+    final expCats = await ledger.watchCategories(kind: CategoryKind.expense).first;
+    final foodCat = expCats.first;
+
+    // 1. Budgets & copyBudgetsFromMonth
+    await ledger.upsertBudget(
+      categoryId: foodCat.id,
+      monthKey: '2026-11',
+      limitAmount: 50000,
+    );
+    await ledger.createTransaction(
+      TxInput(
+        type: TxType.expense,
+        amount: 15000,
+        walletId: cashId,
+        categoryId: foodCat.id,
+        occurredAt: DateTime(2026, 11, 15),
+      ),
+    );
+    final novBudgets = await ledger.watchMonthBudgets(2026, 11).first;
+    expect(novBudgets.length, 1);
+    expect(novBudgets.first.spentAmount, 15000);
+
+    final copied = await ledger.copyBudgetsFromMonth(
+      fromMonthKey: '2026-11',
+      toMonthKey: '2026-12',
+    );
+    expect(copied, 1);
+    final decBudgets = await ledger.watchMonthBudgets(2026, 12).first;
+    expect(decBudgets.length, 1);
+    expect(decBudgets.first.budget.limitAmount, 50000);
+
+    // 2. Recurring pay & skip
+    final ruleId = await ledger.createRecurringRule(
+      title: 'Wi-Fi',
+      type: TxType.expense,
+      amount: 10000,
+      walletId: cashId,
+      categoryId: foodCat.id,
+      frequency: RecurringFrequency.monthly,
+      nextDueDate: DateTime(2026, 12, 1),
+    );
+    await ledger.payRecurringRule(ruleId);
+    final cashAfterPay = (await ledger.watchWalletById(cashId).first)!;
+    expect(cashAfterPay.currentBalance, 75000); // 1000 - 150 - 100
+    var rules = await ledger.watchRecurringRules().first;
+    expect(rules.first.rule.nextDueDate.month, 1); // Jan 2027
+
+    await ledger.skipRecurringCycle(ruleId);
+    rules = await ledger.watchRecurringRules().first;
+    expect(rules.first.rule.nextDueDate.month, 2); // Feb 2027
+
+    // 3. Savings Goal & transfer contribution
+    final goalId = await ledger.createSavingsGoal(
+      name: 'Emergency',
+      targetAmount: 50000,
+      walletId: bankId,
+      colorHex: 0xFF3E9454,
+      iconName: 'savings',
+    );
+    await ledger.contributeToGoal(
+      goalId: goalId,
+      deltaAmount: 50000,
+      sourceWalletId: cashId,
+    );
+    final goals = await ledger.watchSavingsGoals().first;
+    expect(goals.first.isCompleted, isTrue);
+    expect((await ledger.watchWalletById(cashId).first)!.currentBalance, 25000);
+    expect((await ledger.watchWalletById(bankId).first)!.currentBalance, 250000);
+
+    // 4. Quick Templates & Backup v2 restore
+    await ledger.createQuickTemplate(
+      label: 'Cha',
+      type: TxType.expense,
+      amount: 2000,
+      walletId: cashId,
+      categoryId: foodCat.id,
+    );
+    final snap = await db.backupDao.exportSnapshot();
+    expect(snap['schemaVersion'], 2);
+    expect((snap['budgets'] as List).length, 2);
+    expect((snap['recurringRules'] as List).length, 1);
+    expect((snap['savingsGoals'] as List).length, 1);
+    expect((snap['quickTemplates'] as List).length, 1);
+
+    await db.backupDao.restoreSnapshot(snap);
+    expect((await ledger.watchSavingsGoals().first).length, 1);
+    expect((await ledger.watchQuickTemplates().first).length, 1);
+    expect((await ledger.watchRecurringRules().first).length, 1);
+  });
 }

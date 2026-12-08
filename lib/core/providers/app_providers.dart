@@ -102,3 +102,35 @@ final currentMonthSummaryProvider = StreamProvider<PeriodSummary>((ref) {
   final end = DateTime(now.year, now.month + 1, 0, 23, 59, 59);
   return ref.watch(analyticsDaoProvider).watchPeriodSummary(start, end);
 });
+
+final currentMonthBudgetsProvider =
+    StreamProvider<List<BudgetWithCategory>>((ref) {
+  final now = DateTime.now();
+  return ref.watch(ledgerDaoProvider).watchMonthBudgets(now.year, now.month);
+});
+
+final recurringRulesProvider =
+    StreamProvider<List<RecurringWithDetails>>((ref) {
+  return ref.watch(ledgerDaoProvider).watchRecurringRules();
+});
+
+final dueRecurringRulesProvider =
+    Provider<AsyncValue<List<RecurringWithDetails>>>((ref) {
+  final now = DateTime.now();
+  final horizon = DateTime(now.year, now.month, now.day, 23, 59, 59)
+      .add(const Duration(days: 3));
+  return ref.watch(recurringRulesProvider).whenData(
+        (list) => list
+            .where((r) => r.rule.isActive && !r.rule.nextDueDate.isAfter(horizon))
+            .toList(),
+      );
+});
+
+final savingsGoalsProvider = StreamProvider<List<SavingsGoal>>((ref) {
+  return ref.watch(ledgerDaoProvider).watchSavingsGoals();
+});
+
+final quickTemplatesProvider =
+    StreamProvider<List<QuickTemplateWithDetails>>((ref) {
+  return ref.watch(ledgerDaoProvider).watchQuickTemplates();
+});

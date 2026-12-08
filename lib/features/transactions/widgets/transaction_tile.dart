@@ -135,13 +135,28 @@ class TransactionTile extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 2),
-                  Text(
-                    '$subtitle • $timeStr$noteSnippet',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: colors.mutedText,
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '$subtitle • $timeStr$noteSnippet',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: colors.mutedText,
+                          ),
+                        ),
+                      ),
+                      if (tx.receiptPath != null &&
+                          tx.receiptPath!.isNotEmpty) ...[
+                        const SizedBox(width: 4),
+                        Icon(
+                          LucideIcons.paperclip,
+                          size: 13,
+                          color: colors.mutedText,
+                        ),
+                      ],
+                    ],
                   ),
                   if (item.tags.isNotEmpty) ...[
                     const SizedBox(height: 4),

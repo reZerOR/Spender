@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/constants/currencies.dart';
 import '../../core/providers/app_providers.dart';
+import '../../core/services/notification_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../engagement/v2_engagement_service.dart';
 
@@ -268,6 +269,68 @@ class SettingsScreen extends ConsumerWidget {
                   subtitle: Text(checkInMoment.label),
                   trailing: const Icon(LucideIcons.chevronRight),
                   onTap: () => _pickCheckInMoment(context, ref, checkInMoment),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(LucideIcons.send),
+                  title: const Text('Send Test Notification'),
+                  subtitle: const Text(
+                    'Verify Android permissions & check your phone shade',
+                  ),
+                  trailing: const Icon(LucideIcons.chevronRight),
+                  onTap: () async {
+                    final ok = await NotificationService.instance
+                        .showTestNotification();
+                    final status =
+                        await NotificationService.instance.getStatus();
+                    if (!context.mounted) return;
+                    final msg = ok
+                        ? 'Test notification sent (${status.pendingCount} scheduled${status.exactAlarmsEnabled ? ', exact alarms on' : ''}).'
+                        : 'Notifications are blocked or unavailable. Allow notifications for Spendar in phone Settings.';
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(msg)),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          Card(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(LucideIcons.gauge),
+                  title: const Text('Monthly Budgets'),
+                  subtitle: const Text('Category caps & daily Safe-to-Spend'),
+                  trailing: const Icon(LucideIcons.chevronRight),
+                  onTap: () => context.push('/budgets'),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(LucideIcons.repeat),
+                  title: const Text('Recurring Bills & Salary'),
+                  subtitle: const Text('Scheduled rent, bills & 1-tap pay'),
+                  trailing: const Icon(LucideIcons.chevronRight),
+                  onTap: () => context.push('/recurring'),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(LucideIcons.piggyBank),
+                  title: const Text('Savings Goals'),
+                  subtitle: const Text('Track target pots & milestones'),
+                  trailing: const Icon(LucideIcons.chevronRight),
+                  onTap: () => context.push('/goals'),
+                ),
+                const Divider(height: 1),
+                SwitchListTile.adaptive(
+                  secondary: const Icon(LucideIcons.sparkles),
+                  title: const Text('Weekly Mystery Audit'),
+                  subtitle: const Text('Show Sunday spending pattern insights'),
+                  value: settings?.weeklyDigestEnabled ?? true,
+                  onChanged: (v) => ref
+                      .read(ledgerDaoProvider)
+                      .updateSettings(weeklyDigestEnabled: v),
                 ),
               ],
             ),

@@ -12,6 +12,7 @@ import '../../core/database/daos/ledger_dao.dart';
 import '../../core/database/tables/enums.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/money_formatter.dart';
 import '../../core/widgets/money_text.dart';
 import 'v2_engagement_service.dart';
 
@@ -42,6 +43,8 @@ class _PeriodCardStats {
     required this.peakDay,
     required this.peakDayLogs,
     required this.dayMap,
+    this.topCategory,
+    this.topCategoryMinor = 0,
   });
 
   final int totalExpenseMinor;
@@ -52,8 +55,13 @@ class _PeriodCardStats {
   final DateTime? peakDay;
   final int peakDayLogs;
   final Map<DateTime, DayActivitySummary> dayMap;
+  final String? topCategory;
+  final int topCategoryMinor;
 
   int get daysMissed => (totalDaysInPeriod - daysLogged).clamp(0, 366);
+  int get netSaved => totalIncomeMinor - totalExpenseMinor;
+  double get savingsRate =>
+      totalIncomeMinor > 0 ? (netSaved / totalIncomeMinor) * 100 : 0.0;
 }
 
 class ShareSummarySheet extends ConsumerStatefulWidget {
@@ -73,6 +81,7 @@ class ShareSummarySheet extends ConsumerStatefulWidget {
 class _ShareSummarySheetState extends ConsumerState<ShareSummarySheet> {
   final _cardKey = GlobalKey();
   late bool _yearly;
+  bool _wrappedMode = false;
   late DateTime _anchor;
   bool _sharing = false;
 
@@ -114,6 +123,7 @@ class _ShareSummarySheetState extends ConsumerState<ShareSummarySheet> {
     var totalIncome = 0;
     var totalLogs = 0;
     final dayMap = <DateTime, DayActivitySummary>{};
+    final catMap = <String, int>{};
 
     for (final item in allTxs) {
       final tx = item.transaction;
@@ -123,7 +133,13 @@ class _ShareSummarySheetState extends ConsumerState<ShareSummarySheet> {
       totalLogs++;
       final isExp = item.txType == TxType.expense;
       final isInc = item.txType == TxType.income;
-      if (isExp) totalExpense += tx.amount;
+      if (isExp) {
+        totalExpense += tx.amount;
+        if (item.category != null) {
+          catMap[item.category!.name] =
+              (catMap[item.category!.name] ?? 0) + tx.amount;
+        }
+      }
       if (isInc) totalIncome += tx.amount;
 
       final day = DateTime(
@@ -151,6 +167,15 @@ class _ShareSummarySheetState extends ConsumerState<ShareSummarySheet> {
       }
     }
 
+    String? topCategory;
+    var topCategoryMinor = 0;
+    for (final e in catMap.entries) {
+      if (e.value > topCategoryMinor) {
+        topCategoryMinor = e.value;
+        topCategory = e.key;
+      }
+    }
+
     return _PeriodCardStats(
       totalExpenseMinor: totalExpense,
       totalIncomeMinor: totalIncome,
@@ -160,6 +185,8 @@ class _ShareSummarySheetState extends ConsumerState<ShareSummarySheet> {
       peakDay: peakDay,
       peakDayLogs: peakLogs,
       dayMap: dayMap,
+      topCategory: topCategory,
+      topCategoryMinor: topCategoryMinor,
     );
   }
 
@@ -275,12 +302,26 @@ class _ShareSummarySheetState extends ConsumerState<ShareSummarySheet> {
               ],
             ),
             const SizedBox(height: 8),
+            Center(
+              child: SegmentedButton<bool>(
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(value: false, label: Text('Heatmap')),
+                  ButtonSegment(value: true, label: Text('Wrapped')),
+                ],
+                selected: {_wrappedMode},
+                onSelectionChanged: (v) =>
+                    setState(() => _wrappedMode = v.first),
+              ),
+            ),
+            const SizedBox(height: 10),
 
             // Renderable PNG card
             RepaintBoundary(
               key: _cardKey,
               child: _ShareableSummaryCardGraphic(
                 yearly: _yearly,
+                wrappedMode: _wrappedMode,
                 anchor: _anchor,
                 periodLabel: periodLabel,
                 stats: stats,
@@ -313,6 +354,7 @@ class _ShareSummarySheetState extends ConsumerState<ShareSummarySheet> {
 class _ShareableSummaryCardGraphic extends StatelessWidget {
   const _ShareableSummaryCardGraphic({
     required this.yearly,
+    required this.wrappedMode,
     required this.anchor,
     required this.periodLabel,
     required this.stats,
@@ -321,6 +363,7 @@ class _ShareableSummaryCardGraphic extends StatelessWidget {
   });
 
   final bool yearly;
+  final bool wrappedMode;
   final DateTime anchor;
   final String periodLabel;
   final _PeriodCardStats stats;
@@ -456,7 +499,12 @@ class _ShareableSummaryCardGraphic extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 16),
-          if (yearly) _buildYearlyGrid() else _buildMonthlyGrid(),
+          if (wrappedMode)
+            _buildWrappedStory()
+          else if (yearly)
+            _buildYearlyGrid()
+          else
+            _buildMonthlyGrid(),
           const SizedBox(height: 14),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -531,6 +579,68 @@ class _ShareableSummaryCardGraphic extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildWrappedStory() {
+    final topCat = stats.topCategory ?? 'No expenses yet';
+    final topCatAmt = stats.topCategory != null
+        ? formatCurrencyRaw(stats.topCategoryMinor, settings)
+        : '-';
+    final netLabel = MoneyFormatter.format(
+      stats.netSaved,
+      symbol: settings?.currencySymbol ?? '৳',
+      decimalDigits: settings?.decimalDigits ?? 2,
+      showPlusSign: true,
+    );
+    final rateText = stats.totalIncomeMinor > 0
+        ? '${stats.savingsRate.toStringAsFixed(0)}% saved'
+        : '${stats.totalLogs} total logs';
+
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: _statBox(
+                'Top Category',
+                '$topCat\n$topCatAmt',
+                AppColors.primary,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _statBox(
+                'Net Cashflow',
+                '$netLabel\n$rateText',
+                stats.netSaved >= 0
+                    ? const Color(0xFF5DB872)
+                    : const Color(0xFFE36B6B),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: _statBox(
+                'Total Income',
+                formatCurrencyRaw(stats.totalIncomeMinor, settings),
+                const Color(0xFF5DB872),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _statBox(
+                'Clarity Streak',
+                '$currentStreak days active',
+                AppColors.accentAmber,
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 

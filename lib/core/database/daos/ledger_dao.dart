@@ -35,6 +35,7 @@ class TxInput {
     this.adjustmentSign,
     this.dueDate,
     this.note,
+    this.receiptPath,
     this.tagIds = const [],
   });
 
@@ -49,6 +50,7 @@ class TxInput {
   final int? adjustmentSign;
   final DateTime? dueDate;
   final String? note;
+  final String? receiptPath;
   final List<int> tagIds;
 }
 
@@ -116,6 +118,50 @@ class TxWithDetails {
   TxType get txType => TxType.fromDb(transaction.type);
 }
 
+class BudgetWithCategory {
+  const BudgetWithCategory({
+    required this.budget,
+    required this.category,
+    required this.spentAmount,
+  });
+
+  final Budget budget;
+  final Category category;
+  final int spentAmount;
+
+  double get ratio =>
+      budget.limitAmount > 0 ? spentAmount / budget.limitAmount : 0.0;
+}
+
+class RecurringWithDetails {
+  const RecurringWithDetails({
+    required this.rule,
+    this.wallet,
+    this.toWallet,
+    this.category,
+  });
+
+  final RecurringRule rule;
+  final Wallet? wallet;
+  final Wallet? toWallet;
+  final Category? category;
+
+  TxType get txType => TxType.fromDb(rule.type);
+  RecurringFrequency get freq => RecurringFrequency.fromDb(rule.frequency);
+}
+
+class QuickTemplateWithDetails {
+  const QuickTemplateWithDetails({
+    required this.template,
+    this.wallet,
+    this.category,
+  });
+
+  final QuickTemplate template;
+  final Wallet? wallet;
+  final Category? category;
+}
+
 @DriftAccessor(
   tables: [
     AppSettings,
@@ -125,6 +171,10 @@ class TxWithDetails {
     Transactions,
     Tags,
     TransactionTags,
+    Budgets,
+    RecurringRules,
+    SavingsGoals,
+    QuickTemplates,
   ],
 )
 class LedgerDao extends DatabaseAccessor<AppDatabase> with _$LedgerDaoMixin {
@@ -347,6 +397,9 @@ class LedgerDao extends DatabaseAccessor<AppDatabase> with _$LedgerDaoMixin {
     String? themeMode,
     bool? appLockEnabled,
     bool? biometricEnabled,
+    int? monthlyBudgetMinor,
+    int? budgetAlertPercent,
+    bool? weeklyDigestEnabled,
   }) async {
     await (update(appSettings)..where((t) => t.id.equals(1))).write(
       AppSettingsCompanion(
@@ -363,6 +416,15 @@ class LedgerDao extends DatabaseAccessor<AppDatabase> with _$LedgerDaoMixin {
             : const Value.absent(),
         biometricEnabled: biometricEnabled != null
             ? Value(biometricEnabled)
+            : const Value.absent(),
+        monthlyBudgetMinor: monthlyBudgetMinor != null
+            ? Value(monthlyBudgetMinor)
+            : const Value.absent(),
+        budgetAlertPercent: budgetAlertPercent != null
+            ? Value(budgetAlertPercent)
+            : const Value.absent(),
+        weeklyDigestEnabled: weeklyDigestEnabled != null
+            ? Value(weeklyDigestEnabled)
             : const Value.absent(),
       ),
     );
@@ -738,6 +800,7 @@ class LedgerDao extends DatabaseAccessor<AppDatabase> with _$LedgerDaoMixin {
                 : null,
           ),
           note: Value(input.note?.trim().isEmpty == true ? null : input.note?.trim()),
+          receiptPath: Value(input.receiptPath),
           createdAt: Value(now),
           updatedAt: Value(now),
         ),
@@ -801,6 +864,7 @@ class LedgerDao extends DatabaseAccessor<AppDatabase> with _$LedgerDaoMixin {
                 : null,
           ),
           note: Value(input.note?.trim().isEmpty == true ? null : input.note?.trim()),
+          receiptPath: Value(input.receiptPath),
           updatedAt: Value(DateTime.now()),
         ),
       );
@@ -1059,5 +1123,373 @@ class LedgerDao extends DatabaseAccessor<AppDatabase> with _$LedgerDaoMixin {
     await (update(people)..where((t) => t.id.equals(personId))).write(
       PeopleCompanion(netBalance: Value(net)),
     );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Budgets
+  // ---------------------------------------------------------------------------
+
+  static String monthKeyFor(DateTime dt) =>
+      '${dt.year.toString().padLeft(4, '0')}-${dt.month.toString().padLeft(2, '0')}';
+
+  Stream<List<BudgetWithCategory>> watchMonthBudgets(int year, int month) {
+    final mKey =
+        '${year.toString().padLeft(4, '0')}-${month.toString().padLeft(2, '0')}';
+    final start = DateTime(year, month, 1);
+    final end = DateTime(year, month + 1, 0, 23, 59, 59);
+
+    final query = select(budgets).join([
+      innerJoin(categories, categories.id.equalsExp(budgets.categoryId)),
+    ])
+      ..where(budgets.monthKey.equals(mKey))
+      ..orderBy([OrderingTerm.asc(categories.sortOrder)]);
+
+    return query.watch().asyncMap((rows) async {
+      if (rows.isEmpty) return const <BudgetWithCategory>[];
+
+      final txRows = await (select(transactions)
+            ..where(
+              (t) =>
+                  t.type.equals(TxType.expense.dbValue) &
+                  t.occurredAt.isBiggerOrEqualValue(start) &
+                  t.occurredAt.isSmallerOrEqualValue(end),
+            ))
+          .get();
+
+      final spentByCat = <int, int>{};
+      for (final tx in txRows) {
+        if (tx.categoryId != null) {
+          spentByCat[tx.categoryId!] =
+              (spentByCat[tx.categoryId!] ?? 0) + tx.amount;
+        }
+      }
+
+      return rows.map((row) {
+        final b = row.readTable(budgets);
+        final c = row.readTable(categories);
+        return BudgetWithCategory(
+          budget: b,
+          category: c,
+          spentAmount: spentByCat[c.id] ?? 0,
+        );
+      }).toList();
+    });
+  }
+
+  Future<void> upsertBudget({
+    required int categoryId,
+    required String monthKey,
+    required int limitAmount,
+  }) async {
+    if (limitAmount <= 0) {
+      throw ArgumentError('Budget limit must be greater than zero.');
+    }
+    final existing = await (select(budgets)
+          ..where(
+            (t) =>
+                t.categoryId.equals(categoryId) & t.monthKey.equals(monthKey),
+          ))
+        .getSingleOrNull();
+    final now = DateTime.now();
+    if (existing != null) {
+      await (update(budgets)..where((t) => t.id.equals(existing.id))).write(
+        BudgetsCompanion(
+          limitAmount: Value(limitAmount),
+          updatedAt: Value(now),
+        ),
+      );
+    } else {
+      await into(budgets).insert(
+        BudgetsCompanion.insert(
+          categoryId: categoryId,
+          monthKey: monthKey,
+          limitAmount: limitAmount,
+          createdAt: Value(now),
+          updatedAt: Value(now),
+        ),
+      );
+    }
+  }
+
+  Future<void> deleteBudget(int budgetId) async {
+    await (delete(budgets)..where((t) => t.id.equals(budgetId))).go();
+  }
+
+  Future<int> copyBudgetsFromMonth({
+    required String fromMonthKey,
+    required String toMonthKey,
+  }) async {
+    final prev = await (select(budgets)
+          ..where((t) => t.monthKey.equals(fromMonthKey)))
+        .get();
+    var copied = 0;
+    for (final b in prev) {
+      final exists = await (select(budgets)
+            ..where(
+              (t) =>
+                  t.categoryId.equals(b.categoryId) &
+                  t.monthKey.equals(toMonthKey),
+            ))
+          .getSingleOrNull();
+      if (exists == null) {
+        await upsertBudget(
+          categoryId: b.categoryId,
+          monthKey: toMonthKey,
+          limitAmount: b.limitAmount,
+        );
+        copied++;
+      }
+    }
+    return copied;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Recurring Rules
+  // ---------------------------------------------------------------------------
+
+  Stream<List<RecurringWithDetails>> watchRecurringRules({
+    bool activeOnly = false,
+  }) {
+    final fromW = alias(wallets, 'rec_from_w');
+    final toW = alias(wallets, 'rec_to_w');
+    final query = select(recurringRules).join([
+      leftOuterJoin(fromW, fromW.id.equalsExp(recurringRules.walletId)),
+      leftOuterJoin(toW, toW.id.equalsExp(recurringRules.toWalletId)),
+      leftOuterJoin(
+        categories,
+        categories.id.equalsExp(recurringRules.categoryId),
+      ),
+    ])
+      ..orderBy([OrderingTerm.asc(recurringRules.nextDueDate)]);
+
+    if (activeOnly) {
+      query.where(recurringRules.isActive.equals(true));
+    }
+
+    return query.watch().map((rows) {
+      return rows
+          .map(
+            (r) => RecurringWithDetails(
+              rule: r.readTable(recurringRules),
+              wallet: r.readTableOrNull(fromW),
+              toWallet: r.readTableOrNull(toW),
+              category: r.readTableOrNull(categories),
+            ),
+          )
+          .toList();
+    });
+  }
+
+  Future<int> createRecurringRule({
+    required String title,
+    required TxType type,
+    required int amount,
+    required int walletId,
+    int? toWalletId,
+    int? categoryId,
+    required RecurringFrequency frequency,
+    required DateTime nextDueDate,
+  }) {
+    if (amount <= 0) {
+      throw ArgumentError('Recurring amount must be positive.');
+    }
+    return into(recurringRules).insert(
+      RecurringRulesCompanion.insert(
+        title: title.trim(),
+        type: type.dbValue,
+        amount: amount,
+        walletId: walletId,
+        toWalletId: Value(type == TxType.transfer ? toWalletId : null),
+        categoryId: Value(
+          type == TxType.expense || type == TxType.income ? categoryId : null,
+        ),
+        frequency: frequency.dbValue,
+        nextDueDate: nextDueDate,
+      ),
+    );
+  }
+
+  Future<void> toggleRecurringActive(int id, bool active) {
+    return (update(recurringRules)..where((t) => t.id.equals(id))).write(
+      RecurringRulesCompanion(isActive: Value(active)),
+    );
+  }
+
+  Future<void> deleteRecurringRule(int id) {
+    return (delete(recurringRules)..where((t) => t.id.equals(id))).go();
+  }
+
+  Future<int> payRecurringRule(int ruleId) async {
+    return transaction(() async {
+      final r = await (select(recurringRules)
+            ..where((t) => t.id.equals(ruleId)))
+          .getSingle();
+      final type = TxType.fromDb(r.type);
+      final freq = RecurringFrequency.fromDb(r.frequency);
+      final now = DateTime.now();
+
+      final txId = await createTransaction(
+        TxInput(
+          type: type,
+          amount: r.amount,
+          walletId: r.walletId,
+          toWalletId: r.toWalletId,
+          categoryId: r.categoryId,
+          occurredAt: now,
+          note: r.title,
+        ),
+      );
+
+      final nextDue = freq.advanceDate(r.nextDueDate);
+      await (update(recurringRules)..where((t) => t.id.equals(ruleId))).write(
+        RecurringRulesCompanion(
+          nextDueDate: Value(nextDue),
+          lastPaidAt: Value(now),
+        ),
+      );
+      return txId;
+    });
+  }
+
+  Future<void> skipRecurringCycle(int ruleId) async {
+    final r = await (select(recurringRules)..where((t) => t.id.equals(ruleId)))
+        .getSingle();
+    final freq = RecurringFrequency.fromDb(r.frequency);
+    await (update(recurringRules)..where((t) => t.id.equals(ruleId))).write(
+      RecurringRulesCompanion(nextDueDate: Value(freq.advanceDate(r.nextDueDate))),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Savings Goals
+  // ---------------------------------------------------------------------------
+
+  Stream<List<SavingsGoal>> watchSavingsGoals() {
+    return (select(savingsGoals)
+          ..orderBy([
+            (t) => OrderingTerm.asc(t.isCompleted),
+            (t) => OrderingTerm.desc(t.createdAt),
+          ]))
+        .watch();
+  }
+
+  Future<int> createSavingsGoal({
+    required String name,
+    required int targetAmount,
+    int currentAmount = 0,
+    int? walletId,
+    DateTime? targetDate,
+    required int colorHex,
+    required String iconName,
+  }) {
+    if (targetAmount <= 0) {
+      throw ArgumentError('Target amount must be greater than zero.');
+    }
+    return into(savingsGoals).insert(
+      SavingsGoalsCompanion.insert(
+        name: name.trim(),
+        targetAmount: targetAmount,
+        currentAmount: Value(currentAmount),
+        walletId: Value(walletId),
+        targetDate: Value(targetDate),
+        colorHex: colorHex,
+        iconName: iconName,
+        isCompleted: Value(currentAmount >= targetAmount),
+      ),
+    );
+  }
+
+  Future<void> contributeToGoal({
+    required int goalId,
+    required int deltaAmount,
+    int? sourceWalletId,
+  }) async {
+    if (deltaAmount == 0) return;
+    await transaction(() async {
+      final g = await (select(savingsGoals)..where((t) => t.id.equals(goalId)))
+          .getSingle();
+      final updatedAmt = (g.currentAmount + deltaAmount).clamp(0, 1 << 60);
+      await (update(savingsGoals)..where((t) => t.id.equals(goalId))).write(
+        SavingsGoalsCompanion(
+          currentAmount: Value(updatedAmt),
+          isCompleted: Value(updatedAmt >= g.targetAmount),
+        ),
+      );
+
+      if (deltaAmount > 0 &&
+          sourceWalletId != null &&
+          g.walletId != null &&
+          sourceWalletId != g.walletId) {
+        await createTransaction(
+          TxInput(
+            type: TxType.transfer,
+            amount: deltaAmount,
+            walletId: sourceWalletId,
+            toWalletId: g.walletId,
+            occurredAt: DateTime.now(),
+            note: 'Goal: ${g.name}',
+          ),
+        );
+      }
+    });
+  }
+
+  Future<void> deleteSavingsGoal(int id) {
+    return (delete(savingsGoals)..where((t) => t.id.equals(id))).go();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Pinned Quick Templates
+  // ---------------------------------------------------------------------------
+
+  Stream<List<QuickTemplateWithDetails>> watchQuickTemplates() {
+    final query = select(quickTemplates).join([
+      leftOuterJoin(wallets, wallets.id.equalsExp(quickTemplates.walletId)),
+      leftOuterJoin(
+        categories,
+        categories.id.equalsExp(quickTemplates.categoryId),
+      ),
+    ])
+      ..orderBy([
+        OrderingTerm.asc(quickTemplates.sortOrder),
+        OrderingTerm.asc(quickTemplates.id),
+      ]);
+
+    return query.watch().map((rows) {
+      return rows
+          .map(
+            (r) => QuickTemplateWithDetails(
+              template: r.readTable(quickTemplates),
+              wallet: r.readTableOrNull(wallets),
+              category: r.readTableOrNull(categories),
+            ),
+          )
+          .toList();
+    });
+  }
+
+  Future<int> createQuickTemplate({
+    required String label,
+    required TxType type,
+    required int amount,
+    required int walletId,
+    required int categoryId,
+  }) {
+    if (amount <= 0) {
+      throw ArgumentError('Template amount must be greater than zero.');
+    }
+    return into(quickTemplates).insert(
+      QuickTemplatesCompanion.insert(
+        label: label.trim(),
+        type: type.dbValue,
+        amount: amount,
+        walletId: walletId,
+        categoryId: categoryId,
+      ),
+    );
+  }
+
+  Future<void> deleteQuickTemplate(int id) {
+    return (delete(quickTemplates)..where((t) => t.id.equals(id))).go();
   }
 }

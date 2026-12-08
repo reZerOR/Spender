@@ -516,6 +516,22 @@ class AppTheme {
         ),
       ),
       dividerTheme: DividerThemeData(color: outline, thickness: 1),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        dismissDirection: DismissDirection.horizontal,
+        backgroundColor: elevatedBg,
+        contentTextStyle: TextStyle(
+          color: onSurface,
+          fontSize: 13.5,
+          fontWeight: FontWeight.w500,
+        ),
+        actionTextColor: primary,
+        elevation: 4,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: outline),
+        ),
+      ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: navBg,
         indicatorColor: primary.withValues(alpha: isLight ? 0.18 : 0.24),

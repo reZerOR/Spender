@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -61,28 +62,211 @@ class DayHabitDot {
   final bool isToday;
 }
 
+class V2PrefsState {
+  const V2PrefsState({
+    this.checkInMoment = CheckInMoment.evening,
+    this.shieldMonthKey,
+    this.shieldUsedCount = 0,
+    this.lastCashCheckAt,
+    this.dismissedAuditWeek,
+  });
+
+  final CheckInMoment checkInMoment;
+  final String? shieldMonthKey;
+  final int shieldUsedCount;
+  final DateTime? lastCashCheckAt;
+  final String? dismissedAuditWeek;
+
+  bool shieldAvailableFor(String monthKey) =>
+      shieldMonthKey != monthKey || shieldUsedCount == 0;
+
+  Map<String, dynamic> toJson() => {
+    'checkInMoment': checkInMoment.key,
+    'shieldMonthKey': shieldMonthKey,
+    'shieldUsedCount': shieldUsedCount,
+    'lastCashCheckAt': lastCashCheckAt?.toIso8601String(),
+    'dismissedAuditWeek': dismissedAuditWeek,
+  };
+
+  factory V2PrefsState.fromJson(Map<String, dynamic> map) => V2PrefsState(
+    checkInMoment: CheckInMoment.fromKey(map['checkInMoment'] as String?),
+    shieldMonthKey: map['shieldMonthKey'] as String?,
+    shieldUsedCount: (map['shieldUsedCount'] as int?) ?? 0,
+    lastCashCheckAt: map['lastCashCheckAt'] != null
+        ? DateTime.tryParse(map['lastCashCheckAt'] as String)
+        : null,
+    dismissedAuditWeek: map['dismissedAuditWeek'] as String?,
+  );
+
+  V2PrefsState copyWith({
+    CheckInMoment? checkInMoment,
+    String? shieldMonthKey,
+    int? shieldUsedCount,
+    DateTime? lastCashCheckAt,
+    String? dismissedAuditWeek,
+  }) => V2PrefsState(
+    checkInMoment: checkInMoment ?? this.checkInMoment,
+    shieldMonthKey: shieldMonthKey ?? this.shieldMonthKey,
+    shieldUsedCount: shieldUsedCount ?? this.shieldUsedCount,
+    lastCashCheckAt: lastCashCheckAt ?? this.lastCashCheckAt,
+    dismissedAuditWeek: dismissedAuditWeek ?? this.dismissedAuditWeek,
+  );
+}
+
+class V2PrefsNotifier extends AsyncNotifier<V2PrefsState> {
+  @override
+  Future<V2PrefsState> build() async {
+    V2PrefsState loaded = const V2PrefsState();
+    try {
+      final raw = await readCheckInPrefsJson();
+      if (raw != null && raw.isNotEmpty) {
+        final map = jsonDecode(raw) as Map<String, dynamic>;
+        loaded = V2PrefsState.fromJson(map);
+      }
+    } catch (_) {}
+
+    if (loaded.checkInMoment != CheckInMoment.off) {
+      unawaited(
+        _scheduleMoment(
+          loaded.checkInMoment,
+          requestPermission: false,
+        ),
+      );
+    }
+    return loaded;
+  }
+
+  Future<void> _save(V2PrefsState next) async {
+    state = AsyncData(next);
+    try {
+      await writeCheckInPrefsJson(jsonEncode(next.toJson()));
+    } catch (_) {}
+  }
+
+  Future<void> _scheduleMoment(
+    CheckInMoment moment, {
+    String? customBody,
+    required bool requestPermission,
+  }) async {
+    if (moment == CheckInMoment.off) {
+      await NotificationService.instance.cancelDailyCheckIn();
+      return;
+    }
+    final copy = switch (moment) {
+      CheckInMoment.evening => (
+        'Before today ends',
+        customBody ?? '10 seconds to keep Hand Cash & Bank in sync.',
+      ),
+      CheckInMoment.lunch => (
+        'Midday spend check',
+        customBody ?? 'Log lunch or pocket cash before it fades from memory.',
+      ),
+      CheckInMoment.morning => (
+        'Start the day clear',
+        customBody ?? 'Check who owes you or log your morning commute.',
+      ),
+      CheckInMoment.off => ('', ''),
+    };
+    await NotificationService.instance.scheduleDailyCheckIn(
+      hour: moment.hour,
+      minute: moment.minute,
+      title: copy.$1,
+      body: copy.$2,
+      requestPermission: requestPermission,
+    );
+  }
+
+  Future<void> setCheckInMoment(
+    CheckInMoment moment, {
+    String? customBody,
+  }) async {
+    final current = state.value ?? const V2PrefsState();
+    await _save(current.copyWith(checkInMoment: moment));
+    await _scheduleMoment(
+      moment,
+      customBody: customBody,
+      requestPermission: true,
+    );
+  }
+
+  Future<void> markCashCheckedNow() async {
+    final current = state.value ?? const V2PrefsState();
+    await _save(current.copyWith(lastCashCheckAt: DateTime.now()));
+  }
+
+  Future<void> consumeMonthlyShield(String monthKey) async {
+    final current = state.value ?? const V2PrefsState();
+    await _save(
+      current.copyWith(shieldMonthKey: monthKey, shieldUsedCount: 1),
+    );
+  }
+
+  Future<void> dismissWeeklyAudit(String weekKey) async {
+    final current = state.value ?? const V2PrefsState();
+    await _save(current.copyWith(dismissedAuditWeek: weekKey));
+  }
+}
+
+final v2PrefsProvider = AsyncNotifierProvider<V2PrefsNotifier, V2PrefsState>(
+  V2PrefsNotifier.new,
+);
+
+/// Backwards-compatible adapter for Onboarding & Settings check-in moment selector.
+class V2CheckInPrefsNotifier extends AsyncNotifier<CheckInMoment> {
+  @override
+  Future<CheckInMoment> build() async {
+    final prefs = await ref.watch(v2PrefsProvider.future);
+    return prefs.checkInMoment;
+  }
+
+  Future<void> setCheckInMoment(
+    CheckInMoment moment, {
+    String? customBody,
+  }) async {
+    state = AsyncData(moment);
+    await ref
+        .read(v2PrefsProvider.notifier)
+        .setCheckInMoment(moment, customBody: customBody);
+  }
+}
+
+final v2CheckInMomentProvider =
+    AsyncNotifierProvider<V2CheckInPrefsNotifier, CheckInMoment>(
+      V2CheckInPrefsNotifier.new,
+    );
+
 class V2HabitSnapshot {
   const V2HabitSnapshot({
     required this.currentStreakDays,
     required this.loggedToday,
+    required this.shieldActive,
     required this.weekDots,
     required this.totalEntries,
+    required this.activeMonthsCount,
+    required this.settledPeopleCount,
     required this.lastWalletId,
     required this.lastExpenseCategoryId,
     required this.lastIncomeCategoryId,
     required this.presets,
     required this.topCategoryName,
+    this.mysteryAuditTitle,
+    this.mysteryAuditDetail,
   });
 
   final int currentStreakDays;
   final bool loggedToday;
+  final bool shieldActive;
   final List<DayHabitDot> weekDots;
   final int totalEntries;
+  final int activeMonthsCount;
+  final int settledPeopleCount;
   final int? lastWalletId;
   final int? lastExpenseCategoryId;
   final int? lastIncomeCategoryId;
   final List<QuickLogPreset> presets;
   final String? topCategoryName;
+  final String? mysteryAuditTitle;
+  final String? mysteryAuditDetail;
 }
 
 class V2RewardInsight {
@@ -98,58 +282,6 @@ class V2RewardInsight {
   final String nextActionLabel;
   final String nextActionRoute;
 }
-
-class V2CheckInPrefsNotifier extends AsyncNotifier<CheckInMoment> {
-  @override
-  Future<CheckInMoment> build() async {
-    try {
-      final raw = await readCheckInPrefsJson();
-      if (raw == null || raw.isEmpty) return CheckInMoment.evening;
-      final map = jsonDecode(raw) as Map<String, dynamic>;
-      return CheckInMoment.fromKey(map['checkInMoment'] as String?);
-    } catch (_) {
-      return CheckInMoment.evening;
-    }
-  }
-
-  Future<void> setCheckInMoment(CheckInMoment moment) async {
-    state = AsyncData(moment);
-    try {
-      await writeCheckInPrefsJson(jsonEncode({'checkInMoment': moment.key}));
-    } catch (_) {}
-
-    if (moment == CheckInMoment.off) {
-      await NotificationService.instance.cancelDailyCheckIn();
-    } else {
-      final copy = switch (moment) {
-        CheckInMoment.evening => (
-          'Before today ends',
-          '10 seconds to keep Hand Cash & Bank in sync.',
-        ),
-        CheckInMoment.lunch => (
-          'Midday spend check',
-          'Log lunch or pocket cash before it fades from memory.',
-        ),
-        CheckInMoment.morning => (
-          'Start the day clear',
-          'Check who owes you or log your morning commute.',
-        ),
-        CheckInMoment.off => ('', ''),
-      };
-      await NotificationService.instance.scheduleDailyCheckIn(
-        hour: moment.hour,
-        minute: moment.minute,
-        title: copy.$1,
-        body: copy.$2,
-      );
-    }
-  }
-}
-
-final v2CheckInMomentProvider =
-    AsyncNotifierProvider<V2CheckInPrefsNotifier, CheckInMoment>(
-      V2CheckInPrefsNotifier.new,
-    );
 
 final allTransactionsForHabitProvider =
     StreamProvider<List<TxWithDetails>>((ref) {
@@ -201,6 +333,16 @@ final dailyActivityMapProvider = Provider<Map<DateTime, DayActivitySummary>>((re
   return map;
 });
 
+int _countBackwardsStreak(Set<DateTime> loggedDays, DateTime startCursor) {
+  var streak = 0;
+  var cursor = startCursor;
+  while (loggedDays.contains(cursor)) {
+    streak++;
+    cursor = cursor.subtract(const Duration(days: 1));
+  }
+  return streak;
+}
+
 final v2HabitSnapshotProvider = Provider<V2HabitSnapshot>((ref) {
   final txs =
       ref.watch(allTransactionsForHabitProvider).value ??
@@ -208,18 +350,30 @@ final v2HabitSnapshotProvider = Provider<V2HabitSnapshot>((ref) {
   final wallets = ref.watch(activeWalletsProvider).value ?? const <Wallet>[];
   final expCats =
       ref.watch(expenseCategoriesProvider).value ?? const <Category>[];
+  final people = ref.watch(peopleStreamProvider).value ?? const <Person>[];
+  final settings = ref.watch(settingsStreamProvider).value;
+  final prefs = ref.watch(v2PrefsProvider).value ?? const V2PrefsState();
 
   final now = DateTime.now();
   final today = DateTime(now.year, now.month, now.day);
+  final monthKey = LedgerDao.monthKeyFor(now);
 
   // Set of unique calendar days with >= 1 log ("1 log = day counted")
   final loggedDays = <DateTime>{};
+  final activeMonths = <String>{};
   int? lastWalletId;
   int? lastExpCatId;
   int? lastIncCatId;
 
   final presetCounts = <String, ({TxWithDetails sample, int count})>{};
   final catTotals = <String, int>{};
+
+  // Weekly micro-spend audit data
+  final weekAgo = today.subtract(const Duration(days: 6));
+  final factor = (settings?.decimalDigits ?? 2) == 0 ? 1 : 100;
+  final microCap = 100 * factor;
+  var microCount = 0;
+  var microTotal = 0;
 
   for (final item in txs) {
     final tx = item.transaction;
@@ -229,10 +383,15 @@ final v2HabitSnapshotProvider = Provider<V2HabitSnapshot>((ref) {
       tx.occurredAt.day,
     );
     loggedDays.add(d);
+    activeMonths.add('${d.year}-${d.month}');
 
     lastWalletId ??= tx.walletId;
     if (item.txType == TxType.expense) {
       lastExpCatId ??= tx.categoryId;
+      if (!d.isBefore(weekAgo) && tx.amount <= microCap) {
+        microCount++;
+        microTotal += tx.amount;
+      }
       if (item.category != null) {
         catTotals[item.category!.name] =
             (catTotals[item.category!.name] ?? 0) + tx.amount;
@@ -251,15 +410,22 @@ final v2HabitSnapshotProvider = Provider<V2HabitSnapshot>((ref) {
   }
 
   final loggedToday = loggedDays.contains(today);
+  final yesterday = today.subtract(const Duration(days: 1));
+  final twoDaysAgo = today.subtract(const Duration(days: 2));
 
-  // Calculate active streak ending today or yesterday
-  var streak = 0;
-  var cursor = loggedToday
-      ? today
-      : today.subtract(const Duration(days: 1));
-  while (loggedDays.contains(cursor)) {
-    streak++;
-    cursor = cursor.subtract(const Duration(days: 1));
+  var streak = _countBackwardsStreak(
+    loggedDays,
+    loggedToday ? today : yesterday,
+  );
+  var shieldActive = false;
+
+  // Monthly Streak Shield: 1 grace day per month once streak >= 7
+  if (!loggedToday && !loggedDays.contains(yesterday)) {
+    final priorStreak = _countBackwardsStreak(loggedDays, twoDaysAgo);
+    if (priorStreak >= 7 && prefs.shieldAvailableFor(monthKey)) {
+      streak = priorStreak;
+      shieldActive = true;
+    }
   }
 
   const weekdayLetters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -275,7 +441,6 @@ final v2HabitSnapshotProvider = Provider<V2HabitSnapshot>((ref) {
     );
   }
 
-  // Build up to 3 learned 1-tap presets (or sensible defaults if fresh)
   final sortedPresets = presetCounts.values.toList()
     ..sort((a, b) => b.count.compareTo(a.count));
 
@@ -316,16 +481,36 @@ final v2HabitSnapshotProvider = Provider<V2HabitSnapshot>((ref) {
   lastWalletId ??= wallets.isNotEmpty ? wallets.first.id : null;
   lastExpCatId ??= expCats.isNotEmpty ? expCats.first.id : null;
 
+  String? auditTitle;
+  String? auditDetail;
+  if (microCount >= 3) {
+    final totalFmt = MoneyFormatter.format(
+      microTotal,
+      symbol: settings?.currencySymbol ?? '৳',
+      decimalDigits: settings?.decimalDigits ?? 2,
+    );
+    auditTitle = 'Weekly Micro-Spend Pattern';
+    auditDetail =
+        'You logged $microCount small spends totalling $totalFmt over the past 7 days.';
+  }
+
+  final settledPeopleCount = people.where((p) => p.netBalance == 0).length;
+
   return V2HabitSnapshot(
     currentStreakDays: streak,
     loggedToday: loggedToday,
+    shieldActive: shieldActive,
     weekDots: weekDots,
     totalEntries: txs.length,
+    activeMonthsCount: activeMonths.length,
+    settledPeopleCount: settledPeopleCount,
     lastWalletId: lastWalletId,
     lastExpenseCategoryId: lastExpCatId,
     lastIncomeCategoryId: lastIncCatId,
     presets: presets,
     topCategoryName: topCategoryName,
+    mysteryAuditTitle: auditTitle,
+    mysteryAuditDetail: auditDetail,
   );
 });
 
@@ -349,13 +534,26 @@ class V2RewardGenerator {
       decimalDigits: settings?.decimalDigits ?? 2,
     );
 
-    // 1. Streak celebration (especially on fresh or milestone days)
-    final effectiveStreak =
-        snapshot.loggedToday ? snapshot.currentStreakDays : snapshot.currentStreakDays + 1;
+    // 0. Contextual Bottomless Pit next steps for Transfer & Repayments
+    if (savedType == TxType.transfer) {
+      return V2RewardInsight(
+        headline: 'Transferred $amtStr',
+        detail: 'Need to record a bank or mobile transfer fee?',
+        nextActionLabel: 'See Txns',
+        nextActionRoute: '/transactions',
+      );
+    }
+
+    // 1. Streak celebration (including protected shield days)
+    final effectiveStreak = snapshot.loggedToday
+        ? snapshot.currentStreakDays
+        : snapshot.currentStreakDays + 1;
     if (effectiveStreak >= 2) {
       candidates.add(
         V2RewardInsight(
-          headline: '$effectiveStreak-day clarity streak!',
+          headline: snapshot.shieldActive
+              ? 'Streak Shield kept your $effectiveStreak-day streak alive!'
+              : '$effectiveStreak-day clarity streak!',
           detail: 'Saved $amtStr. Small daily logs keep your wallets honest.',
           nextActionLabel: 'View Analytics',
           nextActionRoute: '/analytics',
@@ -363,7 +561,39 @@ class V2RewardGenerator {
       );
     }
 
-    // 2. 7-day average comparison for expenses
+    // 2. Zero-spend days gap before this expense
+    if (savedType == TxType.expense) {
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final prevExpenses = allTxs
+          .where((t) => t.txType == TxType.expense)
+          .map(
+            (t) => DateTime(
+              t.transaction.occurredAt.year,
+              t.transaction.occurredAt.month,
+              t.transaction.occurredAt.day,
+            ),
+          )
+          .where((d) => d.isBefore(today))
+          .toList()
+        ..sort((a, b) => b.compareTo(a));
+
+      if (prevExpenses.isNotEmpty) {
+        final zeroDays = today.difference(prevExpenses.first).inDays - 1;
+        if (zeroDays >= 2) {
+          candidates.add(
+            V2RewardInsight(
+              headline: 'First spend after $zeroDays zero-spend days!',
+              detail: 'Logged $amtStr — strong restraint streak.',
+              nextActionLabel: 'See Breakdown',
+              nextActionRoute: '/analytics',
+            ),
+          );
+        }
+      }
+    }
+
+    // 3. 7-day average comparison for expenses
     if (savedType == TxType.expense) {
       final now = DateTime.now();
       final weekAgo = now.subtract(const Duration(days: 7));
@@ -378,7 +608,7 @@ class V2RewardGenerator {
               (s, e) => s + e.transaction.amount,
             ) ~/
             recentExpenses.length;
-        if (savedAmount < avg) {
+        if (avg > 0 && savedAmount < avg) {
           final pct = (((avg - savedAmount) / avg) * 100).round();
           candidates.add(
             V2RewardInsight(
@@ -392,7 +622,39 @@ class V2RewardGenerator {
       }
     }
 
-    // 3. People receivable/payable nudge
+    // 4. Month-over-month spend pace comparison
+    final now = DateTime.now();
+    final curStart = DateTime(now.year, now.month, 1);
+    final prevStart = DateTime(now.year, now.month - 1, 1);
+    final prevSameDayEnd = DateTime(now.year, now.month - 1, now.day, 23, 59, 59);
+    var curExp = savedType == TxType.expense ? savedAmount : 0;
+    var prevExp = 0;
+    for (final t in allTxs) {
+      if (t.txType != TxType.expense) continue;
+      final dt = t.transaction.occurredAt;
+      if (!dt.isBefore(curStart)) {
+        curExp += t.transaction.amount;
+      } else if (!dt.isBefore(prevStart) && !dt.isAfter(prevSameDayEnd)) {
+        prevExp += t.transaction.amount;
+      }
+    }
+    if (prevExp > curExp && prevExp - curExp > 0) {
+      final savedDelta = MoneyFormatter.format(
+        prevExp - curExp,
+        symbol: settings?.currencySymbol ?? '৳',
+        decimalDigits: settings?.decimalDigits ?? 2,
+      );
+      candidates.add(
+        V2RewardInsight(
+          headline: '$savedDelta leaner than last month so far',
+          detail: 'Saved $amtStr. You are pacing well ahead of last month.',
+          nextActionLabel: 'View Budgets',
+          nextActionRoute: '/budgets',
+        ),
+      );
+    }
+
+    // 5. People receivable/payable nudge
     final unsettled = people.where((p) => p.netBalance != 0).toList();
     if (unsettled.isNotEmpty) {
       final top = unsettled.first;
@@ -413,7 +675,7 @@ class V2RewardGenerator {
       );
     }
 
-    // 4. Top category insight
+    // 6. Top category milestone
     if (snapshot.topCategoryName != null) {
       candidates.add(
         V2RewardInsight(
@@ -426,11 +688,11 @@ class V2RewardGenerator {
       );
     }
 
-    // 5. Fallback crisp confirmation
+    // 7. Fallback
     candidates.add(
       V2RewardInsight(
         headline: 'Logged $amtStr in seconds',
-        detail: 'Every tracked rupee/taka builds a sharper money picture.',
+        detail: 'Every tracked entry sharpens your financial picture.',
         nextActionLabel: 'History',
         nextActionRoute: '/transactions',
       ),

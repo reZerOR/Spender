@@ -5,10 +5,13 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../features/analytics/analytics_screen.dart';
+import '../../features/budgets/budgets_screen.dart';
+import '../../features/goals/goals_screen.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/onboarding/onboarding_screen.dart';
 import '../../features/people/people_screen.dart';
 import '../../features/people/person_detail_screen.dart';
+import '../../features/recurring/recurring_screen.dart';
 import '../../features/settings/backup_screen.dart';
 import '../../features/settings/categories_screen.dart';
 import '../../features/settings/hidden_wallets_screen.dart';
@@ -74,14 +77,19 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
-          return _MainShellScaffold(navigationShell: navigationShell);
+          return _MainShellScaffold(
+            navigationShell: navigationShell,
+            currentUri: state.uri,
+          );
         },
         branches: [
           StatefulShellBranch(
             routes: [
               GoRoute(
                 path: '/home',
-                builder: (_, _) => const HomeScreen(),
+                builder: (_, state) => HomeScreen(
+                  initialQuickAdd: state.uri.queryParameters['quickAdd'],
+                ),
               ),
             ],
           ),
@@ -106,6 +114,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/wallets',
                 builder: (_, _) => const WalletsScreen(),
+                routes: [
+                  GoRoute(
+                    path: ':id',
+                    builder: (_, state) {
+                      final id = int.parse(state.pathParameters['id']!);
+                      return WalletDetailScreen(walletId: id);
+                    },
+                  ),
+                ],
               ),
             ],
           ),
@@ -120,17 +137,24 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         },
       ),
       GoRoute(
-        path: '/wallets/:id',
-        parentNavigatorKey: _rootNavigatorKey,
-        builder: (_, state) {
-          final id = int.parse(state.pathParameters['id']!);
-          return WalletDetailScreen(walletId: id);
-        },
-      ),
-      GoRoute(
         path: '/analytics',
         parentNavigatorKey: _rootNavigatorKey,
         builder: (_, _) => const AnalyticsScreen(),
+      ),
+      GoRoute(
+        path: '/budgets',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (_, _) => const BudgetsScreen(),
+      ),
+      GoRoute(
+        path: '/recurring',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (_, _) => const RecurringScreen(),
+      ),
+      GoRoute(
+        path: '/goals',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (_, _) => const GoalsScreen(),
       ),
       GoRoute(
         path: '/settings',
@@ -162,9 +186,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 });
 
 class _MainShellScaffold extends StatelessWidget {
-  const _MainShellScaffold({required this.navigationShell});
+  const _MainShellScaffold({
+    required this.navigationShell,
+    required this.currentUri,
+  });
 
   final StatefulNavigationShell navigationShell;
+  final Uri currentUri;
 
   static const _tabs = [
     (icon: LucideIcons.house, label: 'Home'),
@@ -183,10 +211,18 @@ class _MainShellScaffold extends StatelessWidget {
 
     void openQuickAdd() {
       HapticFeedback.lightImpact();
+      final segments = currentUri.pathSegments;
+      final walletId = (segments.length == 2 && segments[0] == 'wallets')
+          ? int.tryParse(segments[1])
+          : null;
       final mode = currentIndex == 2
           ? QuickAddMode.people
           : QuickAddMode.expense;
-      showQuickAddSheet(context, initialMode: mode);
+      showQuickAddSheet(
+        context,
+        initialMode: mode,
+        initialWalletId: walletId,
+      );
     }
 
     return Scaffold(

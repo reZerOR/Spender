@@ -59,3 +59,49 @@ enum TxType {
     orElse: () => TxType.expense,
   );
 }
+
+enum RecurringFrequency {
+  weekly('weekly', 'Weekly'),
+  monthly('monthly', 'Monthly'),
+  yearly('yearly', 'Yearly');
+
+  const RecurringFrequency(this.dbValue, this.label);
+
+  final String dbValue;
+  final String label;
+
+  static RecurringFrequency fromDb(String value) =>
+      RecurringFrequency.values.firstWhere(
+        (e) => e.dbValue == value,
+        orElse: () => RecurringFrequency.monthly,
+      );
+
+  DateTime advanceDate(DateTime date) {
+    switch (this) {
+      case RecurringFrequency.weekly:
+        return date.add(const Duration(days: 7));
+      case RecurringFrequency.monthly:
+        final nextMonth = date.month + 1;
+        final year = date.year + (nextMonth - 1) ~/ 12;
+        final month = ((nextMonth - 1) % 12) + 1;
+        final lastDay = DateTime(year, month + 1, 0).day;
+        return DateTime(
+          year,
+          month,
+          date.day.clamp(1, lastDay),
+          date.hour,
+          date.minute,
+        );
+      case RecurringFrequency.yearly:
+        final year = date.year + 1;
+        final lastDay = DateTime(year, date.month + 1, 0).day;
+        return DateTime(
+          year,
+          date.month,
+          date.day.clamp(1, lastDay),
+          date.hour,
+          date.minute,
+        );
+    }
+  }
+}

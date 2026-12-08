@@ -1,0 +1,495 @@
+:root {
+  --ink: #141413;
+  --muted: #4b4943;
+  --cream: #faf9f5;
+  --obsidian: #111111;
+  --terra: #cc785c;
+  --terra-deep: #a9583e;
+  --teal: #1d6b5d;
+  --font-display: Georgia, "Times New Roman", serif;
+  --font-sans: "Inter", "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", Consolas, monospace;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+  background: #ffffff;
+  font-family: var(--font-sans);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+#root {
+  position: relative;
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.scene-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* Canvases matching reference alternating aesthetic */
+.canvas-white {
+  background: #ffffff;
+}
+
+.canvas-cream {
+  background:
+    radial-gradient(900px 640px at 72% 48%, rgba(204, 120, 92, 0.14) 0%, rgba(250, 249, 245, 0) 70%),
+    linear-gradient(135deg, #faf9f5 0%, #f3ece2 100%);
+}
+
+.canvas-dark {
+  background:
+    radial-gradient(840px 600px at 50% 50%, rgba(93, 184, 166, 0.14) 0%, rgba(17, 17, 17, 0) 70%),
+    #111111;
+}
+
+.canvas-grad-grid {
+  background:
+    radial-gradient(860px 820px at 22% 72%, #1d6b5d 0%, rgba(29, 107, 93, 0) 68%),
+    radial-gradient(820px 820px at 84% 74%, #e25a41 0%, rgba(226, 90, 65, 0) 68%),
+    radial-gradient(780px 680px at 60% 18%, #65c2b2 0%, rgba(101, 194, 178, 0) 65%),
+    linear-gradient(135deg, #275e63 0%, #b85b42 52%, #e25a41 100%);
+}
+
+.arch-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.34) 2px, transparent 2px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.34) 2px, transparent 2px);
+  background-size: 380px 300px;
+  background-position: 110px 90px;
+  opacity: 0.72;
+}
+
+.grid-node {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  background: #ffffff;
+  border-radius: 2px;
+}
+
+/* Scene 1 Typography */
+.center-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+.hero-word {
+  font-family: var(--font-sans);
+  font-size: 158px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.word-grad {
+  color: #a9583e;
+}
+
+.phrase-bold {
+  font-family: var(--font-sans);
+  font-size: 96px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: #141413;
+}
+
+.word-white {
+  font-family: var(--font-sans);
+  font-size: 136px;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  color: #ffffff;
+}
+
+/* Scene 2: Vertical Slot Reel */
+.reel-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+}
+
+.reel-static {
+  font-size: 76px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: #1d6b5d;
+}
+
+.reel-icon-badge {
+  width: 96px;
+  height: 96px;
+  border-radius: 24px;
+  padding: 12px;
+  background: #181715;
+  box-shadow: 0 18px 40px rgba(20, 20, 19, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.reel-icon-badge img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.reel-window {
+  width: 460px;
+  height: 112px;
+  overflow: hidden;
+  position: relative;
+}
+
+.reel-track {
+  display: flex;
+  flex-direction: column;
+}
+
+.reel-item {
+  height: 112px;
+  display: flex;
+  align-items: center;
+  font-size: 76px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: #141413;
+}
+
+/* Scene 3: 3 Fanned Actual UI Screens */
+.fan-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 44px;
+  perspective: 1800px;
+}
+
+.fan-label {
+  font-size: 78px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+.fan-cards-wrap {
+  position: relative;
+  width: 680px;
+  height: 620px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 1600px;
+}
+
+.fan-card {
+  position: absolute;
+  width: 266px;
+  height: 576px;
+  border-radius: 34px;
+  padding: 8px;
+  background: #161513;
+  box-shadow:
+    0 34px 70px rgba(0, 0, 0, 0.34),
+    0 0 0 1.5px rgba(255, 255, 255, 0.35);
+}
+
+.fan-card img {
+  width: 100%;
+  height: 100%;
+  border-radius: 27px;
+  object-fit: cover;
+  display: block;
+}
+
+/* Scene 4: Giant Whip -> 3D Phone with Real QuickAdd Screenshots */
+.giant-whip {
+  font-family: var(--font-sans);
+  font-size: 210px;
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  color: #141413;
+}
+
+.split-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.left-copy {
+  position: absolute;
+  left: 120px;
+  top: 290px;
+  width: 670px;
+}
+
+.tag-pill {
+  display: inline-block;
+  padding: 9px 18px;
+  border-radius: 999px;
+  background: #a9583e;
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 24px;
+}
+
+.split-h2 {
+  font-family: var(--font-display);
+  font-size: 70px;
+  line-height: 1.08;
+  font-weight: 600;
+  color: #141413;
+  letter-spacing: -0.025em;
+  margin-bottom: 22px;
+}
+
+.split-sub {
+  font-size: 29px;
+  line-height: 1.42;
+  color: #3d3d3a;
+  max-width: 610px;
+}
+
+.right-3d-zone {
+  position: absolute;
+  left: 840px;
+  top: 40px;
+  width: 980px;
+  height: 1000px;
+  perspective: 1900px;
+}
+
+.phone-rig {
+  position: absolute;
+  left: 255px;
+  top: 44px;
+  width: 422px;
+  height: 912px;
+  transform-origin: 50% 50%;
+}
+
+.phone-shell {
+  width: 100%;
+  height: 100%;
+  border-radius: 52px;
+  padding: 13px;
+  background: linear-gradient(155deg, #2d2b28 0%, #141413 60%, #090908 100%);
+  border: 2px solid #4d4841;
+  box-shadow:
+    0 46px 86px rgba(20, 20, 19, 0.28),
+    0 14px 30px rgba(20, 20, 19, 0.14);
+}
+
+.phone-viewport {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 40px;
+  overflow: hidden;
+  background: #faf9f5;
+}
+
+.real-screen-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.tap-ring {
+  position: absolute;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  border: 4px solid #a9583e;
+  background: rgba(204, 120, 92, 0.26);
+  pointer-events: none;
+  z-index: 20;
+}
+
+/* Scene 5: Safe Today Curve + Multi-Screen Showcase */
+.curve-hero {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 56px;
+}
+
+.curve-stat {
+  text-align: left;
+}
+
+.curve-num {
+  font-family: var(--font-mono);
+  font-size: 98px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  color: #141413;
+}
+
+.curve-sub {
+  font-size: 32px;
+  font-weight: 600;
+  color: #1d6b5d;
+  margin-top: 8px;
+}
+
+.trio-stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 44px;
+  perspective: 1800px;
+}
+
+.screen-frame-tall {
+  width: 340px;
+  height: 736px;
+  border-radius: 44px;
+  padding: 10px;
+  background: #171614;
+  border: 1.5px solid #49453f;
+  box-shadow: 0 36px 72px rgba(20, 20, 19, 0.22);
+}
+
+.screen-frame-tall img {
+  width: 100%;
+  height: 100%;
+  border-radius: 34px;
+  object-fit: cover;
+  display: block;
+}
+
+/* Scene 6: Obsidian 4-Corner Liquid Glass Dark (Matches Ref Frame 25!) */
+.corner-glass-card {
+  position: absolute;
+  width: 310px;
+  height: 672px;
+  border-radius: 40px;
+  padding: 8px;
+  background: #0e1522;
+  border: 1.5px solid rgba(102, 224, 206, 0.45);
+  box-shadow:
+    0 30px 70px rgba(0, 0, 0, 0.65),
+    0 0 38px rgba(204, 120, 92, 0.18);
+}
+
+.corner-glass-card img {
+  width: 100%;
+  height: 100%;
+  border-radius: 32px;
+  object-fit: cover;
+  display: block;
+}
+
+.backed-center {
+  position: relative;
+  z-index: 20;
+  text-align: center;
+  padding: 26px 46px;
+  border-radius: 28px;
+  background: rgba(17, 17, 17, 0.72);
+}
+
+.backed-title {
+  font-size: 74px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: #ffffff;
+}
+
+.backed-accent {
+  color: #7ee4d3;
+}
+
+/* Scene 7: Gradient Whip + White Cursor CTA Outro */
+.cta-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  position: relative;
+}
+
+.cta-logo-box {
+  width: 104px;
+  height: 104px;
+  border-radius: 26px;
+  padding: 14px;
+  background: #181715;
+  box-shadow: 0 22px 46px rgba(20, 20, 19, 0.16);
+  margin-bottom: 28px;
+}
+
+.cta-logo-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.cta-headline {
+  font-family: var(--font-sans);
+  font-size: 78px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: #141413;
+  margin-bottom: 18px;
+}
+
+.cta-sub {
+  font-size: 30px;
+  color: #4b4943;
+  margin-bottom: 42px;
+}
+
+.cta-pill-btn {
+  padding: 24px 56px;
+  border-radius: 999px;
+  background: linear-gradient(125deg, #1d6b5d 0%, #a9583e 55%, #e25a41 100%);
+  color: #ffffff;
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  box-shadow: 0 22px 46px rgba(169, 88, 62, 0.34);
+  position: relative;
+}
+
+.cursor-pointer {
+  position: absolute;
+  width: 48px;
+  height: 48px;
+  z-index: 40;
+  pointer-events: none;
+}

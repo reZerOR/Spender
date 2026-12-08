@@ -11,6 +11,10 @@ mixin _$BackupDaoMixin on DatabaseAccessor<AppDatabase> {
   $TransactionsTable get transactions => attachedDatabase.transactions;
   $TagsTable get tags => attachedDatabase.tags;
   $TransactionTagsTable get transactionTags => attachedDatabase.transactionTags;
+  $BudgetsTable get budgets => attachedDatabase.budgets;
+  $RecurringRulesTable get recurringRules => attachedDatabase.recurringRules;
+  $SavingsGoalsTable get savingsGoals => attachedDatabase.savingsGoals;
+  $QuickTemplatesTable get quickTemplates => attachedDatabase.quickTemplates;
   BackupDaoManager get managers => BackupDaoManager(this);
 }
 
@@ -33,5 +37,19 @@ class BackupDaoManager {
       $$TransactionTagsTableTableManager(
         _db.attachedDatabase,
         _db.transactionTags,
+      );
+  $$BudgetsTableTableManager get budgets =>
+      $$BudgetsTableTableManager(_db.attachedDatabase, _db.budgets);
+  $$RecurringRulesTableTableManager get recurringRules =>
+      $$RecurringRulesTableTableManager(
+        _db.attachedDatabase,
+        _db.recurringRules,
+      );
+  $$SavingsGoalsTableTableManager get savingsGoals =>
+      $$SavingsGoalsTableTableManager(_db.attachedDatabase, _db.savingsGoals);
+  $$QuickTemplatesTableTableManager get quickTemplates =>
+      $$QuickTemplatesTableTableManager(
+        _db.attachedDatabase,
+        _db.quickTemplates,
       );
 }

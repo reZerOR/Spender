@@ -19,6 +19,10 @@ part 'app_database.g.dart';
     Transactions,
     Tags,
     TransactionTags,
+    Budgets,
+    RecurringRules,
+    SavingsGoals,
+    QuickTemplates,
   ],
   daos: [
     LedgerDao,
@@ -32,27 +36,13 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) async {
       await m.createAll();
-      await customStatement(
-        'CREATE INDEX IF NOT EXISTS idx_tx_occurred_at ON transactions(occurred_at DESC)',
-      );
-      await customStatement(
-        'CREATE INDEX IF NOT EXISTS idx_tx_wallet_id ON transactions(wallet_id)',
-      );
-      await customStatement(
-        'CREATE INDEX IF NOT EXISTS idx_tx_to_wallet_id ON transactions(to_wallet_id)',
-      );
-      await customStatement(
-        'CREATE INDEX IF NOT EXISTS idx_tx_person_id ON transactions(person_id)',
-      );
-      await customStatement(
-        'CREATE INDEX IF NOT EXISTS idx_tx_type_occurred ON transactions(type, occurred_at DESC)',
-      );
+      await _createIndexes();
 
       // Seed single-row settings
       await into(appSettings).insert(
@@ -78,8 +68,45 @@ class AppDatabase extends _$AppDatabase {
         );
       });
     },
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        await m.addColumn(appSettings, appSettings.monthlyBudgetMinor);
+        await m.addColumn(appSettings, appSettings.budgetAlertPercent);
+        await m.addColumn(appSettings, appSettings.weeklyDigestEnabled);
+        await m.addColumn(transactions, transactions.receiptPath);
+        await m.createTable(budgets);
+        await m.createTable(recurringRules);
+        await m.createTable(savingsGoals);
+        await m.createTable(quickTemplates);
+        await _createIndexes();
+      }
+    },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
     },
   );
+
+  Future<void> _createIndexes() async {
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_tx_occurred_at ON transactions(occurred_at DESC)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_tx_wallet_id ON transactions(wallet_id)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_tx_to_wallet_id ON transactions(to_wallet_id)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_tx_person_id ON transactions(person_id)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_tx_type_occurred ON transactions(type, occurred_at DESC)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_budgets_month ON budgets(month_key)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_recurring_due ON recurring_rules(is_active, next_due_date)',
+    );
+  }
 }

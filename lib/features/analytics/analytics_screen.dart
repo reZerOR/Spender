@@ -318,9 +318,39 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                       title: 'No entries in this period',
                       subtitle:
                           'Record expenses or income in this period to view category breakdowns.',
-                      action: FilledButton(
-                        onPressed: () => showQuickAddSheet(context),
-                        child: const Text('Log Entry Now'),
+                      action: Wrap(
+                        spacing: 8,
+                        alignment: WrapAlignment.center,
+                        children: [
+                          OutlinedButton(
+                            onPressed: () {
+                              final allTxs = ref
+                                  .read(allTransactionsForHabitProvider)
+                                  .value;
+                              if (allTxs != null && allTxs.isNotEmpty) {
+                                final latest = allTxs.first.transaction.occurredAt;
+                                setState(() {
+                                  _anchor = DateTime(latest.year, latest.month, 1);
+                                });
+                              } else {
+                                context.push('/budgets');
+                              }
+                            },
+                            child: Text(
+                              (ref
+                                          .read(allTransactionsForHabitProvider)
+                                          .value
+                                          ?.isNotEmpty ??
+                                      false)
+                                  ? 'Jump to Latest Active'
+                                  : 'Set Budgets',
+                            ),
+                          ),
+                          FilledButton(
+                            onPressed: () => showQuickAddSheet(context),
+                            child: const Text('Log Entry Now'),
+                          ),
+                        ],
                       ),
                     )
                   else ...[

@@ -3,12 +3,14 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../core/database/app_database.dart';
 import '../../core/database/daos/ledger_dao.dart';
 import '../../core/database/tables/enums.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/money_formatter.dart';
 import '../../core/widgets/money_text.dart';
 import '../transactions/quick_add_sheet.dart';
 import '../transactions/widgets/transaction_tile.dart';
@@ -216,6 +218,29 @@ class PersonDetailScreen extends ConsumerWidget {
                                 isReceivable ? 'Got Paid Back' : 'Pay Back',
                               ),
                             ),
+                          if (isReceivable)
+                            FilledButton.tonalIcon(
+                              onPressed: () {
+                                final settings =
+                                    ref.read(settingsStreamProvider).value;
+                                final amtText = MoneyFormatter.format(
+                                  person.netBalance,
+                                  symbol: settings?.currencySymbol ?? '৳',
+                                  decimalDigits: settings?.decimalDigits ?? 2,
+                                );
+                                final duePart = person.nextDueDate != null
+                                    ? ' (due ${DateFormat('dd MMM yyyy').format(person.nextDueDate!)})'
+                                    : '';
+                                SharePlus.instance.share(
+                                  ShareParams(
+                                    text:
+                                        'Hi ${person.name}, quick reminder about the $amtText balance$duePart recorded in Spendar. Let me know when works for you!',
+                                  ),
+                                );
+                              },
+                              icon: const Icon(LucideIcons.send, size: 17),
+                              label: const Text('Send Reminder'),
+                            ),
                           FilledButton.tonalIcon(
                             onPressed: () => showQuickAddSheet(
                               context,
@@ -256,11 +281,21 @@ class PersonDetailScreen extends ConsumerWidget {
                 error: (e, _) => Text('Error: $e'),
                 data: (items) {
                   if (items.isEmpty) {
-                    return const EmptyStateCard(
+                    return EmptyStateCard(
                       icon: LucideIcons.history,
                       title: 'No entries yet',
                       subtitle:
                           'Record when you give money to or take money from this person.',
+                      action: FilledButton.icon(
+                        onPressed: () => showQuickAddSheet(
+                          context,
+                          initialMode: QuickAddMode.people,
+                          initialPersonId: person.id,
+                          initialPeopleType: TxType.lend,
+                        ),
+                        icon: const Icon(LucideIcons.plus, size: 16),
+                        label: const Text('Log First Entry'),
+                      ),
                     );
                   }
                   return Card(

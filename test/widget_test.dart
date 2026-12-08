@@ -1,10 +1,12 @@
 import 'package:drift/native.dart';
 import 'package:expense_track/app.dart';
 import 'package:expense_track/core/database/app_database.dart';
+import 'package:expense_track/core/database/tables/enums.dart';
 import 'package:expense_track/core/providers/app_providers.dart';
 import 'package:expense_track/features/engagement/share_card_sheet.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
@@ -43,11 +45,21 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       await tester.pump(const Duration(milliseconds: 400));
 
-      // Home keeps the clean 7-day week streak card & uniform Quick Log pills
-      expect(find.text('My Money'), findsOneWidget);
+      // Home leads with Spendar editorial header, today's spend/pace hero & quick log pills
+      expect(find.text('Spendar'), findsOneWidget);
+      expect(find.text('Spent today'), findsOneWidget);
+      expect(find.text('People net'), findsOneWidget);
+      expect(find.text('Net worth'), findsOneWidget);
+      expect(find.text('Expense'), findsOneWidget);
+
+      // Tapping the compact header streak pill opens the 7-day clarity sheet
+      await tester.tap(find.byTooltip('Clarity streak'));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Start your clarity streak today'), findsOneWidget);
-      expect(find.text('1-Tap Quick Log'), findsOneWidget);
-      expect(find.text('NET POSITION'), findsOneWidget);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 300));
 
       // Navigate to Analytics for GitHub-style heatmap and Share Card
       await tester.tap(find.byTooltip('Analytics'));
@@ -120,6 +132,88 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(find.text('Liquid Glass (Dark)'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 100));
+    },
+  );
+
+  testWidgets(
+    'QuickAdd numeric keypad logs expense and Safe-to-Spend budget card updates',
+    timeout: const Timeout(Duration(seconds: 25)),
+    (WidgetTester tester) async {
+      await db.ledgerDao.completeOnboarding(
+        currencyCode: 'BDT',
+        currencySymbol: '৳',
+        decimalDigits: 2,
+        starterWallets: const [],
+      );
+      await db.ledgerDao.createWallet(
+        name: 'Hand Cash',
+        type: WalletType.cash,
+        initialBalance: 500000,
+        colorHex: 0xFFCC785C,
+        iconName: 'cash',
+      );
+      await db.ledgerDao.updateSettings(monthlyBudgetMinor: 300000);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [appDatabaseProvider.overrideWithValue(db)],
+          child: const ExpenseTrackApp(),
+        ),
+      );
+
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.text('Safe to spend today'), findsOneWidget);
+
+      // Open QuickAdd via detached LucideIcons.plus button
+      await tester.tap(find.byIcon(LucideIcons.plus).last);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.text('Quick Add'), findsOneWidget);
+      await tester.tap(find.text('1'));
+      await tester.tap(find.text('5'));
+      await tester.tap(find.text('0'));
+      await tester.pump(const Duration(milliseconds: 100));
+
+      await tester.tap(find.text('Save'));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.textContaining('4,850'), findsWidgets);
+
+      // Reward banner uses horizontal swipe dismissal and styled Log Another pill
+      final snackBar = tester.widget<SnackBar>(find.byType(SnackBar));
+      expect(snackBar.dismissDirection, DismissDirection.horizontal);
+      expect(find.text('Log Another'), findsOneWidget);
+
+      // Dismiss banner by swiping horizontally and verify WalletDetail uses navbar +
+      await tester.fling(
+        find.textContaining('Logged'),
+        const Offset(500, 0),
+        1000,
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(SnackBar), findsNothing);
+
+      await tester.tap(find.text('Hand Cash').first);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.text('Wallet History'), findsOneWidget);
+      expect(find.text('Record'), findsNothing);
+      expect(find.byIcon(LucideIcons.plus), findsWidgets);
+
+      await tester.tap(find.byIcon(LucideIcons.plus).last);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Quick Add'), findsOneWidget);
+      expect(find.text('Hand Cash'), findsWidgets);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 100));

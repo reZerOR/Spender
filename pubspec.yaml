@@ -54,6 +54,8 @@ dependencies:
   flutter_contacts: ^2.6.0
   liquid_glass_easy: ^5.2.0
   lucide_icons_flutter: ^4.0.5
+  image_picker: ^1.2.4
+  home_widget: ^0.10.0
 
 dev_dependencies:
   flutter_test:

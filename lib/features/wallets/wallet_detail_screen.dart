@@ -182,17 +182,8 @@ class WalletDetailScreen extends ConsumerWidget {
               ),
             ],
           ),
-          floatingActionButton: FloatingActionButton.extended(
-            onPressed: () => showQuickAddSheet(
-              context,
-              initialMode: QuickAddMode.expense,
-              initialWalletId: wallet.id,
-            ),
-            icon: const Icon(LucideIcons.plus),
-            label: const Text('Record'),
-          ),
           body: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 108),
             children: [
               Card(
                 color: colors.cardSurface,

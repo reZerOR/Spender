@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +11,8 @@ import '../../../core/database/daos/ledger_dao.dart';
 import '../../../core/database/tables/enums.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/services/notification_service.dart';
+import '../../../core/services/receipt_storage_native.dart'
+    if (dart.library.js_interop) '../../../core/services/receipt_storage_web.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/money_formatter.dart';
 import '../../../core/widgets/keyboard_spacer.dart';
@@ -86,6 +90,7 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
   late TxType _peopleType;
   final _amountCtrl = TextEditingController();
   final _noteCtrl = TextEditingController();
+  final _noteFocus = FocusNode();
 
   int? _walletId;
   int? _toWalletId;
@@ -94,14 +99,41 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
   bool _skipWallet = false;
   DateTime _occurredAt = DateTime.now();
   DateTime? _dueDate;
+  String? _receiptPath;
+  bool _pinAsTemplate = false;
+  bool _showKeypad = true;
   final Set<int> _selectedTagIds = {};
   bool _saving = false;
 
   bool get _isEditing => widget.existingTx != null;
 
+  int? _timeOfDayCategoryId(List<Category> expenseCats) {
+    if (expenseCats.isEmpty) return null;
+    final hour = DateTime.now().hour;
+    final preferredIcon = (hour >= 6 && hour < 11)
+        ? 'transport'
+        : (hour >= 11 && hour < 16)
+            ? 'food'
+            : (hour >= 17 && hour < 22)
+                ? 'groceries'
+                : null;
+    if (preferredIcon != null) {
+      final hit =
+          expenseCats.where((c) => c.iconName == preferredIcon).firstOrNull;
+      if (hit != null) return hit.id;
+    }
+    return null;
+  }
+
   @override
   void initState() {
     super.initState();
+    _noteFocus.addListener(() {
+      if (_noteFocus.hasFocus && _showKeypad && mounted) {
+        setState(() => _showKeypad = false);
+      }
+    });
+
     final settings = ref.read(settingsStreamProvider).value;
     final decimals = settings?.decimalDigits ?? 2;
     final existing = widget.existingTx;
@@ -131,6 +163,8 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
       _skipWallet = tx.skipWallet;
       _occurredAt = tx.occurredAt;
       _dueDate = tx.dueDate;
+      _receiptPath = tx.receiptPath;
+      _showKeypad = false;
       _selectedTagIds.addAll(existing.tags.map((e) => e.id));
     } else {
       _mode = widget.initialMode;
@@ -141,9 +175,12 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
         _noteCtrl.text = widget.initialNote!;
       }
       final snap = ref.read(v2HabitSnapshotProvider);
+      final expCats =
+          ref.read(expenseCategoriesProvider).value ?? const <Category>[];
       _walletId ??= snap.lastWalletId;
       if (_mode == QuickAddMode.expense) {
-        _categoryId ??= snap.lastExpenseCategoryId;
+        _categoryId ??=
+            _timeOfDayCategoryId(expCats) ?? snap.lastExpenseCategoryId;
       } else if (_mode == QuickAddMode.income) {
         _categoryId ??= snap.lastIncomeCategoryId;
       }
@@ -158,6 +195,7 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
 
   @override
   void dispose() {
+    _noteFocus.dispose();
     _amountCtrl.dispose();
     _noteCtrl.dispose();
     super.dispose();
@@ -337,6 +375,7 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
       adjustmentSign: _isEditing ? widget.existingTx!.transaction.adjustmentSign : null,
       dueDate: _dueDate,
       note: _noteCtrl.text,
+      receiptPath: _receiptPath,
       tagIds: _selectedTagIds.toList(),
     );
 
@@ -344,9 +383,38 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
     try {
       final ledger = ref.read(ledgerDaoProvider);
       if (_isEditing) {
+        final oldPath = widget.existingTx!.transaction.receiptPath;
         await ledger.updateTransaction(widget.existingTx!.transaction.id, input);
+        if (oldPath != null && oldPath != _receiptPath) {
+          await deleteReceiptFile(oldPath);
+        }
       } else {
+        final preSaveSnap = ref.read(v2HabitSnapshotProvider);
         await ledger.createTransaction(input);
+        if (preSaveSnap.shieldActive && !preSaveSnap.loggedToday) {
+          await ref
+              .read(v2PrefsProvider.notifier)
+              .consumeMonthlyShield(LedgerDao.monthKeyFor(DateTime.now()));
+        }
+        if (_pinAsTemplate &&
+            (type == TxType.expense || type == TxType.income) &&
+            resolvedWalletId != null &&
+            resolvedCategoryId != null) {
+          final cats = type == TxType.income ? incomeCats : expenseCats;
+          final catName =
+              cats.where((c) => c.id == resolvedCategoryId).firstOrNull?.name ??
+              type.label;
+          final tplLabel = _noteCtrl.text.trim().isNotEmpty
+              ? _noteCtrl.text.trim()
+              : catName;
+          await ledger.createQuickTemplate(
+            label: tplLabel,
+            type: type,
+            amount: amount,
+            walletId: resolvedWalletId,
+            categoryId: resolvedCategoryId,
+          );
+        }
         if (widget.onV2Reward != null) {
           final snap = ref.read(v2HabitSnapshotProvider);
           final allTxs =
@@ -409,11 +477,96 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
       ),
     );
     if (confirm == true) {
+      final oldReceipt = widget.existingTx!.transaction.receiptPath;
       await ref
           .read(ledgerDaoProvider)
           .deleteTransaction(widget.existingTx!.transaction.id);
+      if (oldReceipt != null) {
+        await deleteReceiptFile(oldReceipt);
+      }
       if (mounted) Navigator.of(context).pop(true);
     }
+  }
+
+  Future<void> _pickReceipt(ImageSource source) async {
+    if (kIsWeb) {
+      _showError('Receipt photos are supported on Android/mobile builds.');
+      return;
+    }
+    try {
+      final file = await ImagePicker().pickImage(
+        source: source,
+        maxWidth: 1280,
+        imageQuality: 78,
+      );
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      final savedPath = await saveReceiptBytes(bytes, '.jpg');
+      if (savedPath != null && mounted) {
+        setState(() => _receiptPath = savedPath);
+      }
+    } catch (_) {
+      if (mounted) _showError('Unable to attach photo.');
+    }
+  }
+
+  Future<void> _previewReceipt(ImageProvider provider) async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => Dialog(
+        insetPadding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(left: 16),
+                  child: Text(
+                    'Receipt Preview',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  icon: const Icon(LucideIcons.x),
+                ),
+              ],
+            ),
+            Flexible(
+              child: InteractiveViewer(
+                child: Image(image: provider, fit: BoxFit.contain),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _appendKeypadKey(String key, int decimals) {
+    final text = _amountCtrl.text;
+    if (key == '⌫') {
+      if (text.isNotEmpty) {
+        _amountCtrl.text = text.substring(0, text.length - 1);
+      }
+      return;
+    }
+    if (key == '.') {
+      if (decimals == 0 || text.contains('.')) return;
+      _amountCtrl.text = text.isEmpty ? '0.' : '$text.';
+      return;
+    }
+    if (text.contains('.')) {
+      final parts = text.split('.');
+      if (parts.length > 1 && parts[1].length >= decimals) return;
+    }
+    if (text == '0' && key != '.') {
+      _amountCtrl.text = key;
+      return;
+    }
+    _amountCtrl.text = '$text$key';
   }
 
   void _showError(String msg) {
@@ -756,11 +909,60 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
             const SizedBox(height: 12),
             TextField(
               controller: _noteCtrl,
+              focusNode: _noteFocus,
               decoration: const InputDecoration(
                 labelText: 'Note (optional)',
                 hintText: 'Lunch, rickshaw, monthly rent, etc.',
               ),
             ),
+            if (!kIsWeb) ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  ActionChip(
+                    avatar: const Icon(LucideIcons.camera, size: 15),
+                    label: const Text('Camera Receipt'),
+                    onPressed: () => _pickReceipt(ImageSource.camera),
+                  ),
+                  ActionChip(
+                    avatar: const Icon(LucideIcons.image, size: 15),
+                    label: const Text('Gallery'),
+                    onPressed: () => _pickReceipt(ImageSource.gallery),
+                  ),
+                  if (_receiptPath != null)
+                    FutureBuilder<ImageProvider?>(
+                      future: loadReceiptImage(_receiptPath),
+                      builder: (context, snap) {
+                        final img = snap.data;
+                        return InputChip(
+                          avatar: img != null
+                              ? CircleAvatar(backgroundImage: img)
+                              : const Icon(LucideIcons.fileCheck, size: 15),
+                          label: const Text('View Receipt'),
+                          onPressed:
+                              img != null ? () => _previewReceipt(img) : null,
+                          onDeleted: () => setState(() => _receiptPath = null),
+                        );
+                      },
+                    ),
+                ],
+              ),
+            ],
+            if (!_isEditing &&
+                (_mode == QuickAddMode.expense ||
+                    _mode == QuickAddMode.income)) ...[
+              const SizedBox(height: 4),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                value: _pinAsTemplate,
+                onChanged: (v) => setState(() => _pinAsTemplate = v),
+                title: const Text('Pin as 1-Tap Quick Log on Home'),
+              ),
+            ],
                   ],
                 ),
               ),
@@ -852,6 +1054,10 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
                       Expanded(
                         child: TextField(
                           controller: _amountCtrl,
+                          readOnly: _showKeypad,
+                          onTap: () {
+                            if (!_showKeypad) setState(() => _showKeypad = true);
+                          },
                           keyboardType: const TextInputType.numberWithOptions(
                             decimal: true,
                           ),
@@ -869,6 +1075,19 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
                             labelText: 'Amount',
                             hintText: decimals == 0 ? '0' : '0.00',
                             isDense: true,
+                            suffixIcon: IconButton(
+                              tooltip: _showKeypad
+                                  ? 'Use System Keyboard'
+                                  : 'Show Quick Keypad',
+                              icon: Icon(
+                                _showKeypad
+                                    ? LucideIcons.keyboard
+                                    : LucideIcons.calculator,
+                                size: 18,
+                              ),
+                              onPressed: () =>
+                                  setState(() => _showKeypad = !_showKeypad),
+                            ),
                           ),
                         ),
                       ),
@@ -887,6 +1106,13 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
                       ),
                     ],
                   ),
+                  if (_showKeypad) ...[
+                    const SizedBox(height: 10),
+                    _QuickAmountKeypad(
+                      allowDecimal: decimals > 0,
+                      onKey: (k) => _appendKeypadKey(k, decimals),
+                    ),
+                  ],
                   if (willDeductWallet && selectedWallet != null)
                     ValueListenableBuilder<TextEditingValue>(
                       valueListenable: _amountCtrl,
@@ -930,6 +1156,67 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _QuickAmountKeypad extends StatelessWidget {
+  const _QuickAmountKeypad({
+    required this.allowDecimal,
+    required this.onKey,
+  });
+
+  final bool allowDecimal;
+  final ValueChanged<String> onKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.moneyColors;
+    final rows = [
+      const ['1', '2', '3'],
+      const ['4', '5', '6'],
+      const ['7', '8', '9'],
+      [if (allowDecimal) '.' else '00', '0', '⌫'],
+    ];
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: rows.map((row) {
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Row(
+            children: row.map((label) {
+              return Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  child: Material(
+                    color: colors.cardSurface,
+                    borderRadius: BorderRadius.circular(10),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () => onKey(label),
+                      child: SizedBox(
+                        height: 40,
+                        child: Center(
+                          child: label == '⌫'
+                              ? const Icon(LucideIcons.delete, size: 18)
+                              : Text(
+                                  label,
+                                  style: const TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        );
+      }).toList(),
     );
   }
 }

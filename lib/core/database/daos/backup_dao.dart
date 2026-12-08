@@ -32,6 +32,10 @@ class BackupPreview {
     Transactions,
     Tags,
     TransactionTags,
+    Budgets,
+    RecurringRules,
+    SavingsGoals,
+    QuickTemplates,
   ],
 )
 class BackupDao extends DatabaseAccessor<AppDatabase> with _$BackupDaoMixin {
@@ -46,9 +50,13 @@ class BackupDao extends DatabaseAccessor<AppDatabase> with _$BackupDaoMixin {
     final allTags = await select(tags).get();
     final allTxs = await select(transactions).get();
     final allTxTags = await select(transactionTags).get();
+    final allBudgets = await select(budgets).get();
+    final allRecurring = await select(recurringRules).get();
+    final allGoals = await select(savingsGoals).get();
+    final allTemplates = await select(quickTemplates).get();
 
     return {
-      'schemaVersion': 1,
+      'schemaVersion': 2,
       'appVersion': '1.0.0',
       'exportedAt': DateTime.now().toUtc().toIso8601String(),
       'settings': {
@@ -56,6 +64,9 @@ class BackupDao extends DatabaseAccessor<AppDatabase> with _$BackupDaoMixin {
         'currencySymbol': settings.currencySymbol,
         'decimalDigits': settings.decimalDigits,
         'themeMode': settings.themeMode,
+        'monthlyBudgetMinor': settings.monthlyBudgetMinor,
+        'budgetAlertPercent': settings.budgetAlertPercent,
+        'weeklyDigestEnabled': settings.weeklyDigestEnabled,
       },
       'wallets': allWallets
           .map(
@@ -125,6 +136,7 @@ class BackupDao extends DatabaseAccessor<AppDatabase> with _$BackupDaoMixin {
               'occurredAt': tx.occurredAt.toUtc().toIso8601String(),
               'dueDate': tx.dueDate?.toUtc().toIso8601String(),
               'note': tx.note,
+              'receiptPath': tx.receiptPath,
               'createdAt': tx.createdAt.toUtc().toIso8601String(),
               'updatedAt': tx.updatedAt.toUtc().toIso8601String(),
             },
@@ -138,12 +150,71 @@ class BackupDao extends DatabaseAccessor<AppDatabase> with _$BackupDaoMixin {
             },
           )
           .toList(),
+      'budgets': allBudgets
+          .map(
+            (b) => {
+              'id': b.id,
+              'categoryId': b.categoryId,
+              'monthKey': b.monthKey,
+              'limitAmount': b.limitAmount,
+              'createdAt': b.createdAt.toUtc().toIso8601String(),
+              'updatedAt': b.updatedAt.toUtc().toIso8601String(),
+            },
+          )
+          .toList(),
+      'recurringRules': allRecurring
+          .map(
+            (r) => {
+              'id': r.id,
+              'title': r.title,
+              'type': r.type,
+              'amount': r.amount,
+              'walletId': r.walletId,
+              'toWalletId': r.toWalletId,
+              'categoryId': r.categoryId,
+              'frequency': r.frequency,
+              'nextDueDate': r.nextDueDate.toUtc().toIso8601String(),
+              'isActive': r.isActive,
+              'lastPaidAt': r.lastPaidAt?.toUtc().toIso8601String(),
+              'createdAt': r.createdAt.toUtc().toIso8601String(),
+            },
+          )
+          .toList(),
+      'savingsGoals': allGoals
+          .map(
+            (g) => {
+              'id': g.id,
+              'name': g.name,
+              'targetAmount': g.targetAmount,
+              'currentAmount': g.currentAmount,
+              'walletId': g.walletId,
+              'targetDate': g.targetDate?.toUtc().toIso8601String(),
+              'colorHex': g.colorHex,
+              'iconName': g.iconName,
+              'isCompleted': g.isCompleted,
+              'createdAt': g.createdAt.toUtc().toIso8601String(),
+            },
+          )
+          .toList(),
+      'quickTemplates': allTemplates
+          .map(
+            (q) => {
+              'id': q.id,
+              'label': q.label,
+              'type': q.type,
+              'amount': q.amount,
+              'walletId': q.walletId,
+              'categoryId': q.categoryId,
+              'sortOrder': q.sortOrder,
+            },
+          )
+          .toList(),
     };
   }
 
   BackupPreview parsePreview(Map<String, dynamic> data) {
     final version = data['schemaVersion'];
-    if (version is! int || version != 1) {
+    if (version is! int || (version != 1 && version != 2)) {
       throw const FormatException('Unsupported backup schema version.');
     }
     if (data['wallets'] is! List ||
@@ -168,6 +239,10 @@ class BackupDao extends DatabaseAccessor<AppDatabase> with _$BackupDaoMixin {
     await transaction(() async {
       await customStatement('PRAGMA foreign_keys = OFF');
       try {
+        await delete(quickTemplates).go();
+        await delete(savingsGoals).go();
+        await delete(recurringRules).go();
+        await delete(budgets).go();
         await delete(transactionTags).go();
         await delete(transactions).go();
         await delete(tags).go();
@@ -190,6 +265,15 @@ class BackupDao extends DatabaseAccessor<AppDatabase> with _$BackupDaoMixin {
               ),
               themeMode: Value(
                 (settingsMap['themeMode'] as String?) ?? 'system',
+              ),
+              monthlyBudgetMinor: Value(
+                (settingsMap['monthlyBudgetMinor'] as int?) ?? 0,
+              ),
+              budgetAlertPercent: Value(
+                (settingsMap['budgetAlertPercent'] as int?) ?? 80,
+              ),
+              weeklyDigestEnabled: Value(
+                (settingsMap['weeklyDigestEnabled'] as bool?) ?? true,
               ),
               onboardingDone: const Value(true),
             ),
@@ -290,6 +374,7 @@ class BackupDao extends DatabaseAccessor<AppDatabase> with _$BackupDaoMixin {
                     : null,
               ),
               note: Value(tx['note'] as String?),
+              receiptPath: Value(tx['receiptPath'] as String?),
               createdAt: Value(
                 DateTime.parse(tx['createdAt'] as String).toLocal(),
               ),
@@ -307,6 +392,93 @@ class BackupDao extends DatabaseAccessor<AppDatabase> with _$BackupDaoMixin {
             TransactionTagsCompanion.insert(
               transactionId: tt['transactionId'] as int,
               tagId: tt['tagId'] as int,
+            ),
+          );
+        }
+
+        final budgetRows = ((data['budgets'] as List?) ?? const [])
+            .cast<Map<String, dynamic>>();
+        for (final b in budgetRows) {
+          await into(budgets).insert(
+            BudgetsCompanion.insert(
+              id: Value(b['id'] as int),
+              categoryId: b['categoryId'] as int,
+              monthKey: b['monthKey'] as String,
+              limitAmount: b['limitAmount'] as int,
+              createdAt: Value(
+                DateTime.parse(b['createdAt'] as String).toLocal(),
+              ),
+              updatedAt: Value(
+                DateTime.parse(b['updatedAt'] as String).toLocal(),
+              ),
+            ),
+          );
+        }
+
+        final recRows = ((data['recurringRules'] as List?) ?? const [])
+            .cast<Map<String, dynamic>>();
+        for (final r in recRows) {
+          await into(recurringRules).insert(
+            RecurringRulesCompanion.insert(
+              id: Value(r['id'] as int),
+              title: r['title'] as String,
+              type: r['type'] as String,
+              amount: r['amount'] as int,
+              walletId: r['walletId'] as int,
+              toWalletId: Value(r['toWalletId'] as int?),
+              categoryId: Value(r['categoryId'] as int?),
+              frequency: r['frequency'] as String,
+              nextDueDate: DateTime.parse(r['nextDueDate'] as String).toLocal(),
+              isActive: Value((r['isActive'] as bool?) ?? true),
+              lastPaidAt: Value(
+                r['lastPaidAt'] != null
+                    ? DateTime.parse(r['lastPaidAt'] as String).toLocal()
+                    : null,
+              ),
+              createdAt: Value(
+                DateTime.parse(r['createdAt'] as String).toLocal(),
+              ),
+            ),
+          );
+        }
+
+        final goalRows = ((data['savingsGoals'] as List?) ?? const [])
+            .cast<Map<String, dynamic>>();
+        for (final g in goalRows) {
+          await into(savingsGoals).insert(
+            SavingsGoalsCompanion.insert(
+              id: Value(g['id'] as int),
+              name: g['name'] as String,
+              targetAmount: g['targetAmount'] as int,
+              currentAmount: Value((g['currentAmount'] as int?) ?? 0),
+              walletId: Value(g['walletId'] as int?),
+              targetDate: Value(
+                g['targetDate'] != null
+                    ? DateTime.parse(g['targetDate'] as String).toLocal()
+                    : null,
+              ),
+              colorHex: g['colorHex'] as int,
+              iconName: g['iconName'] as String,
+              isCompleted: Value((g['isCompleted'] as bool?) ?? false),
+              createdAt: Value(
+                DateTime.parse(g['createdAt'] as String).toLocal(),
+              ),
+            ),
+          );
+        }
+
+        final tplRows = ((data['quickTemplates'] as List?) ?? const [])
+            .cast<Map<String, dynamic>>();
+        for (final q in tplRows) {
+          await into(quickTemplates).insert(
+            QuickTemplatesCompanion.insert(
+              id: Value(q['id'] as int),
+              label: q['label'] as String,
+              type: q['type'] as String,
+              amount: q['amount'] as int,
+              walletId: q['walletId'] as int,
+              categoryId: q['categoryId'] as int,
+              sortOrder: Value((q['sortOrder'] as int?) ?? 0),
             ),
           );
         }

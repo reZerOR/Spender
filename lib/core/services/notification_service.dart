@@ -1,3 +1,5 @@
+import 'dart:ui' show Color;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tz;
@@ -23,6 +25,26 @@ class NotificationService {
   static const _dueChannelId = 'due_reminders';
   static const _dailyChannelId = 'daily_checkin';
   static const _testChannelId = 'test_notifications';
+  static const _notificationIcon = '@drawable/ic_stat_spendar';
+  static const _notificationAccentColor = Color(0xFFCC785C);
+
+  NotificationDetails _androidNotificationDetails(
+    String channelId,
+    String channelName, {
+    required String channelDescription,
+  }) {
+    return NotificationDetails(
+      android: AndroidNotificationDetails(
+        channelId,
+        channelName,
+        channelDescription: channelDescription,
+        importance: Importance.high,
+        priority: Priority.high,
+        icon: _notificationIcon,
+        color: _notificationAccentColor,
+      ),
+    );
+  }
 
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
@@ -58,7 +80,7 @@ class NotificationService {
     if (kIsWeb || _initialized) return;
     try {
       _configureLocalTimeZone();
-      const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+      const androidInit = AndroidInitializationSettings(_notificationIcon);
       const settings = InitializationSettings(android: androidInit);
       await _plugin.initialize(settings: settings);
 
@@ -159,14 +181,10 @@ class NotificationService {
         title: 'Due Date Reminder',
         body: body,
         scheduledDate: scheduled,
-        notificationDetails: const NotificationDetails(
-          android: AndroidNotificationDetails(
-            _dueChannelId,
-            'Due Date Reminders',
-            channelDescription: 'Reminders for money lent or borrowed',
-            importance: Importance.high,
-            priority: Priority.high,
-          ),
+        notificationDetails: _androidNotificationDetails(
+          _dueChannelId,
+          'Due Date Reminders',
+          channelDescription: 'Reminders for money lent or borrowed',
         ),
         preferredMode: scheduleMode,
       );
@@ -210,14 +228,10 @@ class NotificationService {
         title: title,
         body: body,
         scheduledDate: scheduled,
-        notificationDetails: const NotificationDetails(
-          android: AndroidNotificationDetails(
-            _dailyChannelId,
-            'Daily Money Check-in',
-            channelDescription: 'Friendly daily check-in reminder',
-            importance: Importance.high,
-            priority: Priority.high,
-          ),
+        notificationDetails: _androidNotificationDetails(
+          _dailyChannelId,
+          'Daily Money Check-in',
+          channelDescription: 'Friendly daily check-in reminder',
         ),
         preferredMode: scheduleMode,
         matchDateTimeComponents: DateTimeComponents.time,
@@ -279,14 +293,10 @@ class NotificationService {
         id: 99002,
         title: 'Spendar notifications are working',
         body: 'Your daily check-ins and due reminders will appear here.',
-        notificationDetails: const NotificationDetails(
-          android: AndroidNotificationDetails(
-            _testChannelId,
-            'Test Notifications',
-            channelDescription: 'Instant verification notifications',
-            importance: Importance.high,
-            priority: Priority.high,
-          ),
+        notificationDetails: _androidNotificationDetails(
+          _testChannelId,
+          'Test Notifications',
+          channelDescription: 'Instant verification notifications',
         ),
       );
       return true;

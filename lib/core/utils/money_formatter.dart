@@ -65,6 +65,9 @@ class MoneyFormatter {
     String formattedNumber;
     if (compact && major >= 1000) {
       formattedNumber = NumberFormat.compact().format(major);
+    } else if (compact) {
+      final compactPattern = decimalDigits > 0 ? '#,##0.##' : '#,##0';
+      formattedNumber = NumberFormat(compactPattern).format(major);
     } else {
       final pattern = decimalDigits > 0
           ? '#,##0.${'0' * decimalDigits}'

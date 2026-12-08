@@ -74,6 +74,8 @@ class TodayPaceHeroCard extends StatelessWidget {
 
     final peopleNet = totalToGet - totalToGive;
     final hasBothPeopleSides = totalToGet > 0 && totalToGive > 0;
+    final symbol = settings?.currencySymbol ?? '৳';
+    final decimals = settings?.decimalDigits ?? 2;
 
     return LiquidGlassCard(
       borderRadius: 20,
@@ -230,7 +232,7 @@ class TodayPaceHeroCard extends StatelessWidget {
                       label: 'People net',
                       onTap: () => context.go('/people'),
                       subLabel: hasBothPeopleSides
-                          ? '+${MoneyFormatter.format(totalToGet, symbol: settings?.currencySymbol ?? '৳', decimalDigits: 0, compact: true)} / -${MoneyFormatter.format(totalToGive, symbol: settings?.currencySymbol ?? '৳', decimalDigits: 0, compact: true)}'
+                          ? '+${MoneyFormatter.format(totalToGet, symbol: symbol, decimalDigits: decimals, compact: true)} / -${MoneyFormatter.format(totalToGive, symbol: symbol, decimalDigits: decimals, compact: true)}'
                           : null,
                       child: totalToGet == 0 && totalToGive == 0
                           ? Text(

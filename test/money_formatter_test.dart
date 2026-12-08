@@ -33,6 +33,14 @@ void main() {
         MoneyFormatter.format(500, symbol: '¥', decimalDigits: 0),
         '¥ 500',
       );
+      expect(
+        MoneyFormatter.format(4199000, symbol: '৳', decimalDigits: 2, compact: true),
+        '৳ 42K',
+      );
+      expect(
+        MoneyFormatter.format(30000, symbol: '৳', decimalDigits: 2, compact: true),
+        '৳ 300',
+      );
     });
 
     test('converts minor units to editable string', () {

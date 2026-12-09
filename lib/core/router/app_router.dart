@@ -20,8 +20,10 @@ import '../../features/settings/settings_screen.dart';
 import '../../features/settings/tags_screen.dart';
 import '../../features/transactions/quick_add_sheet.dart';
 import '../../features/transactions/transactions_screen.dart';
+import '../../features/transactions/trash_screen.dart';
 import '../../features/wallets/wallet_detail_screen.dart';
 import '../../features/wallets/wallets_screen.dart';
+import '../l10n/app_strings.dart';
 import '../providers/app_providers.dart';
 import '../theme/app_theme.dart';
 import '../widgets/liquid_glass_surface.dart';
@@ -181,11 +183,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootNavigatorKey,
         builder: (_, _) => const BackupScreen(),
       ),
+      GoRoute(
+        path: '/trash',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (_, _) => const TrashScreen(),
+      ),
     ],
   );
 });
 
-class _MainShellScaffold extends StatelessWidget {
+class _MainShellScaffold extends ConsumerWidget {
   const _MainShellScaffold({
     required this.navigationShell,
     required this.currentUri,
@@ -194,15 +201,15 @@ class _MainShellScaffold extends StatelessWidget {
   final StatefulNavigationShell navigationShell;
   final Uri currentUri;
 
-  static const _tabs = [
-    (icon: LucideIcons.house, label: 'Home'),
-    (icon: LucideIcons.receiptText, label: 'Txns'),
-    (icon: LucideIcons.users, label: 'People'),
-    (icon: LucideIcons.wallet, label: 'Wallets'),
-  ];
-
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final str = ref.watch(appStringsProvider);
+    final tabs = [
+      (icon: LucideIcons.house, label: str.navHome),
+      (icon: LucideIcons.receiptText, label: str.navTxns),
+      (icon: LucideIcons.users, label: str.navPeople),
+      (icon: LucideIcons.wallet, label: str.navWallets),
+    ];
     final currentIndex = navigationShell.currentIndex;
     final colors = context.moneyColors;
     final bottomPad = MediaQuery.paddingOf(context).bottom;
@@ -237,7 +244,7 @@ class _MainShellScaffold extends StatelessWidget {
             width: barWidth,
             height: 62,
             child: _FloatingDockBar(
-              tabs: _tabs,
+              tabs: tabs,
               currentIndex: currentIndex,
               isGlass: colors.isGlass,
               onSelect: (index) {

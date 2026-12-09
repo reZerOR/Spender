@@ -36,7 +36,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -80,6 +80,14 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(quickTemplates);
         await _createIndexes();
       }
+      if (from < 3) {
+        await m.addColumn(appSettings, appSettings.cashCheckInEnabled);
+        await m.addColumn(appSettings, appSettings.privacyMode);
+        await m.addColumn(appSettings, appSettings.languageCode);
+        await m.addColumn(appSettings, appSettings.banglaDigits);
+        await m.addColumn(transactions, transactions.deletedAt);
+        await _createIndexes();
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
@@ -101,6 +109,9 @@ class AppDatabase extends _$AppDatabase {
     );
     await customStatement(
       'CREATE INDEX IF NOT EXISTS idx_tx_type_occurred ON transactions(type, occurred_at DESC)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_tx_deleted_at ON transactions(deleted_at)',
     );
     await customStatement(
       'CREATE INDEX IF NOT EXISTS idx_budgets_month ON budgets(month_key)',

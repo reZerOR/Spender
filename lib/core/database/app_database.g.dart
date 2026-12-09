@@ -146,7 +146,63 @@ class $AppSettingsTable extends AppSettings
     defaultConstraints: GeneratedColumn.constraintIsAlways(
       'CHECK ("weekly_digest_enabled" IN (0, 1))',
     ),
-    defaultValue: const Constant(true),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _cashCheckInEnabledMeta =
+      const VerificationMeta('cashCheckInEnabled');
+  @override
+  late final GeneratedColumn<bool> cashCheckInEnabled = GeneratedColumn<bool>(
+    'cash_check_in_enabled',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("cash_check_in_enabled" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _privacyModeMeta = const VerificationMeta(
+    'privacyMode',
+  );
+  @override
+  late final GeneratedColumn<bool> privacyMode = GeneratedColumn<bool>(
+    'privacy_mode',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("privacy_mode" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _languageCodeMeta = const VerificationMeta(
+    'languageCode',
+  );
+  @override
+  late final GeneratedColumn<String> languageCode = GeneratedColumn<String>(
+    'language_code',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('en'),
+  );
+  static const VerificationMeta _banglaDigitsMeta = const VerificationMeta(
+    'banglaDigits',
+  );
+  @override
+  late final GeneratedColumn<bool> banglaDigits = GeneratedColumn<bool>(
+    'bangla_digits',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("bangla_digits" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
   );
   @override
   List<GeneratedColumn> get $columns => [
@@ -161,6 +217,10 @@ class $AppSettingsTable extends AppSettings
     monthlyBudgetMinor,
     budgetAlertPercent,
     weeklyDigestEnabled,
+    cashCheckInEnabled,
+    privacyMode,
+    languageCode,
+    banglaDigits,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -264,6 +324,42 @@ class $AppSettingsTable extends AppSettings
         ),
       );
     }
+    if (data.containsKey('cash_check_in_enabled')) {
+      context.handle(
+        _cashCheckInEnabledMeta,
+        cashCheckInEnabled.isAcceptableOrUnknown(
+          data['cash_check_in_enabled']!,
+          _cashCheckInEnabledMeta,
+        ),
+      );
+    }
+    if (data.containsKey('privacy_mode')) {
+      context.handle(
+        _privacyModeMeta,
+        privacyMode.isAcceptableOrUnknown(
+          data['privacy_mode']!,
+          _privacyModeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('language_code')) {
+      context.handle(
+        _languageCodeMeta,
+        languageCode.isAcceptableOrUnknown(
+          data['language_code']!,
+          _languageCodeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('bangla_digits')) {
+      context.handle(
+        _banglaDigitsMeta,
+        banglaDigits.isAcceptableOrUnknown(
+          data['bangla_digits']!,
+          _banglaDigitsMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -317,6 +413,22 @@ class $AppSettingsTable extends AppSettings
         DriftSqlType.bool,
         data['${effectivePrefix}weekly_digest_enabled'],
       )!,
+      cashCheckInEnabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}cash_check_in_enabled'],
+      )!,
+      privacyMode: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}privacy_mode'],
+      )!,
+      languageCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}language_code'],
+      )!,
+      banglaDigits: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}bangla_digits'],
+      )!,
     );
   }
 
@@ -338,6 +450,10 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
   final int monthlyBudgetMinor;
   final int budgetAlertPercent;
   final bool weeklyDigestEnabled;
+  final bool cashCheckInEnabled;
+  final bool privacyMode;
+  final String languageCode;
+  final bool banglaDigits;
   const AppSetting({
     required this.id,
     required this.currencyCode,
@@ -350,6 +466,10 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
     required this.monthlyBudgetMinor,
     required this.budgetAlertPercent,
     required this.weeklyDigestEnabled,
+    required this.cashCheckInEnabled,
+    required this.privacyMode,
+    required this.languageCode,
+    required this.banglaDigits,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -365,6 +485,10 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
     map['monthly_budget_minor'] = Variable<int>(monthlyBudgetMinor);
     map['budget_alert_percent'] = Variable<int>(budgetAlertPercent);
     map['weekly_digest_enabled'] = Variable<bool>(weeklyDigestEnabled);
+    map['cash_check_in_enabled'] = Variable<bool>(cashCheckInEnabled);
+    map['privacy_mode'] = Variable<bool>(privacyMode);
+    map['language_code'] = Variable<String>(languageCode);
+    map['bangla_digits'] = Variable<bool>(banglaDigits);
     return map;
   }
 
@@ -381,6 +505,10 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
       monthlyBudgetMinor: Value(monthlyBudgetMinor),
       budgetAlertPercent: Value(budgetAlertPercent),
       weeklyDigestEnabled: Value(weeklyDigestEnabled),
+      cashCheckInEnabled: Value(cashCheckInEnabled),
+      privacyMode: Value(privacyMode),
+      languageCode: Value(languageCode),
+      banglaDigits: Value(banglaDigits),
     );
   }
 
@@ -403,6 +531,10 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
       weeklyDigestEnabled: serializer.fromJson<bool>(
         json['weeklyDigestEnabled'],
       ),
+      cashCheckInEnabled: serializer.fromJson<bool>(json['cashCheckInEnabled']),
+      privacyMode: serializer.fromJson<bool>(json['privacyMode']),
+      languageCode: serializer.fromJson<String>(json['languageCode']),
+      banglaDigits: serializer.fromJson<bool>(json['banglaDigits']),
     );
   }
   @override
@@ -420,6 +552,10 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
       'monthlyBudgetMinor': serializer.toJson<int>(monthlyBudgetMinor),
       'budgetAlertPercent': serializer.toJson<int>(budgetAlertPercent),
       'weeklyDigestEnabled': serializer.toJson<bool>(weeklyDigestEnabled),
+      'cashCheckInEnabled': serializer.toJson<bool>(cashCheckInEnabled),
+      'privacyMode': serializer.toJson<bool>(privacyMode),
+      'languageCode': serializer.toJson<String>(languageCode),
+      'banglaDigits': serializer.toJson<bool>(banglaDigits),
     };
   }
 
@@ -435,6 +571,10 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
     int? monthlyBudgetMinor,
     int? budgetAlertPercent,
     bool? weeklyDigestEnabled,
+    bool? cashCheckInEnabled,
+    bool? privacyMode,
+    String? languageCode,
+    bool? banglaDigits,
   }) => AppSetting(
     id: id ?? this.id,
     currencyCode: currencyCode ?? this.currencyCode,
@@ -447,6 +587,10 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
     monthlyBudgetMinor: monthlyBudgetMinor ?? this.monthlyBudgetMinor,
     budgetAlertPercent: budgetAlertPercent ?? this.budgetAlertPercent,
     weeklyDigestEnabled: weeklyDigestEnabled ?? this.weeklyDigestEnabled,
+    cashCheckInEnabled: cashCheckInEnabled ?? this.cashCheckInEnabled,
+    privacyMode: privacyMode ?? this.privacyMode,
+    languageCode: languageCode ?? this.languageCode,
+    banglaDigits: banglaDigits ?? this.banglaDigits,
   );
   AppSetting copyWithCompanion(AppSettingsCompanion data) {
     return AppSetting(
@@ -479,6 +623,18 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
       weeklyDigestEnabled: data.weeklyDigestEnabled.present
           ? data.weeklyDigestEnabled.value
           : this.weeklyDigestEnabled,
+      cashCheckInEnabled: data.cashCheckInEnabled.present
+          ? data.cashCheckInEnabled.value
+          : this.cashCheckInEnabled,
+      privacyMode: data.privacyMode.present
+          ? data.privacyMode.value
+          : this.privacyMode,
+      languageCode: data.languageCode.present
+          ? data.languageCode.value
+          : this.languageCode,
+      banglaDigits: data.banglaDigits.present
+          ? data.banglaDigits.value
+          : this.banglaDigits,
     );
   }
 
@@ -495,7 +651,11 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
           ..write('onboardingDone: $onboardingDone, ')
           ..write('monthlyBudgetMinor: $monthlyBudgetMinor, ')
           ..write('budgetAlertPercent: $budgetAlertPercent, ')
-          ..write('weeklyDigestEnabled: $weeklyDigestEnabled')
+          ..write('weeklyDigestEnabled: $weeklyDigestEnabled, ')
+          ..write('cashCheckInEnabled: $cashCheckInEnabled, ')
+          ..write('privacyMode: $privacyMode, ')
+          ..write('languageCode: $languageCode, ')
+          ..write('banglaDigits: $banglaDigits')
           ..write(')'))
         .toString();
   }
@@ -513,6 +673,10 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
     monthlyBudgetMinor,
     budgetAlertPercent,
     weeklyDigestEnabled,
+    cashCheckInEnabled,
+    privacyMode,
+    languageCode,
+    banglaDigits,
   );
   @override
   bool operator ==(Object other) =>
@@ -528,7 +692,11 @@ class AppSetting extends DataClass implements Insertable<AppSetting> {
           other.onboardingDone == this.onboardingDone &&
           other.monthlyBudgetMinor == this.monthlyBudgetMinor &&
           other.budgetAlertPercent == this.budgetAlertPercent &&
-          other.weeklyDigestEnabled == this.weeklyDigestEnabled);
+          other.weeklyDigestEnabled == this.weeklyDigestEnabled &&
+          other.cashCheckInEnabled == this.cashCheckInEnabled &&
+          other.privacyMode == this.privacyMode &&
+          other.languageCode == this.languageCode &&
+          other.banglaDigits == this.banglaDigits);
 }
 
 class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
@@ -543,6 +711,10 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
   final Value<int> monthlyBudgetMinor;
   final Value<int> budgetAlertPercent;
   final Value<bool> weeklyDigestEnabled;
+  final Value<bool> cashCheckInEnabled;
+  final Value<bool> privacyMode;
+  final Value<String> languageCode;
+  final Value<bool> banglaDigits;
   const AppSettingsCompanion({
     this.id = const Value.absent(),
     this.currencyCode = const Value.absent(),
@@ -555,6 +727,10 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
     this.monthlyBudgetMinor = const Value.absent(),
     this.budgetAlertPercent = const Value.absent(),
     this.weeklyDigestEnabled = const Value.absent(),
+    this.cashCheckInEnabled = const Value.absent(),
+    this.privacyMode = const Value.absent(),
+    this.languageCode = const Value.absent(),
+    this.banglaDigits = const Value.absent(),
   });
   AppSettingsCompanion.insert({
     this.id = const Value.absent(),
@@ -568,6 +744,10 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
     this.monthlyBudgetMinor = const Value.absent(),
     this.budgetAlertPercent = const Value.absent(),
     this.weeklyDigestEnabled = const Value.absent(),
+    this.cashCheckInEnabled = const Value.absent(),
+    this.privacyMode = const Value.absent(),
+    this.languageCode = const Value.absent(),
+    this.banglaDigits = const Value.absent(),
   });
   static Insertable<AppSetting> custom({
     Expression<int>? id,
@@ -581,6 +761,10 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
     Expression<int>? monthlyBudgetMinor,
     Expression<int>? budgetAlertPercent,
     Expression<bool>? weeklyDigestEnabled,
+    Expression<bool>? cashCheckInEnabled,
+    Expression<bool>? privacyMode,
+    Expression<String>? languageCode,
+    Expression<bool>? banglaDigits,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -597,6 +781,11 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
         'budget_alert_percent': budgetAlertPercent,
       if (weeklyDigestEnabled != null)
         'weekly_digest_enabled': weeklyDigestEnabled,
+      if (cashCheckInEnabled != null)
+        'cash_check_in_enabled': cashCheckInEnabled,
+      if (privacyMode != null) 'privacy_mode': privacyMode,
+      if (languageCode != null) 'language_code': languageCode,
+      if (banglaDigits != null) 'bangla_digits': banglaDigits,
     });
   }
 
@@ -612,6 +801,10 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
     Value<int>? monthlyBudgetMinor,
     Value<int>? budgetAlertPercent,
     Value<bool>? weeklyDigestEnabled,
+    Value<bool>? cashCheckInEnabled,
+    Value<bool>? privacyMode,
+    Value<String>? languageCode,
+    Value<bool>? banglaDigits,
   }) {
     return AppSettingsCompanion(
       id: id ?? this.id,
@@ -625,6 +818,10 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
       monthlyBudgetMinor: monthlyBudgetMinor ?? this.monthlyBudgetMinor,
       budgetAlertPercent: budgetAlertPercent ?? this.budgetAlertPercent,
       weeklyDigestEnabled: weeklyDigestEnabled ?? this.weeklyDigestEnabled,
+      cashCheckInEnabled: cashCheckInEnabled ?? this.cashCheckInEnabled,
+      privacyMode: privacyMode ?? this.privacyMode,
+      languageCode: languageCode ?? this.languageCode,
+      banglaDigits: banglaDigits ?? this.banglaDigits,
     );
   }
 
@@ -664,6 +861,18 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
     if (weeklyDigestEnabled.present) {
       map['weekly_digest_enabled'] = Variable<bool>(weeklyDigestEnabled.value);
     }
+    if (cashCheckInEnabled.present) {
+      map['cash_check_in_enabled'] = Variable<bool>(cashCheckInEnabled.value);
+    }
+    if (privacyMode.present) {
+      map['privacy_mode'] = Variable<bool>(privacyMode.value);
+    }
+    if (languageCode.present) {
+      map['language_code'] = Variable<String>(languageCode.value);
+    }
+    if (banglaDigits.present) {
+      map['bangla_digits'] = Variable<bool>(banglaDigits.value);
+    }
     return map;
   }
 
@@ -680,7 +889,11 @@ class AppSettingsCompanion extends UpdateCompanion<AppSetting> {
           ..write('onboardingDone: $onboardingDone, ')
           ..write('monthlyBudgetMinor: $monthlyBudgetMinor, ')
           ..write('budgetAlertPercent: $budgetAlertPercent, ')
-          ..write('weeklyDigestEnabled: $weeklyDigestEnabled')
+          ..write('weeklyDigestEnabled: $weeklyDigestEnabled, ')
+          ..write('cashCheckInEnabled: $cashCheckInEnabled, ')
+          ..write('privacyMode: $privacyMode, ')
+          ..write('languageCode: $languageCode, ')
+          ..write('banglaDigits: $banglaDigits')
           ..write(')'))
         .toString();
   }
@@ -2432,6 +2645,17 @@ class $TransactionsTable extends Transactions
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -2471,6 +2695,7 @@ class $TransactionsTable extends Transactions
     dueDate,
     note,
     receiptPath,
+    deletedAt,
     createdAt,
     updatedAt,
   ];
@@ -2576,6 +2801,12 @@ class $TransactionsTable extends Transactions
         ),
       );
     }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -2649,6 +2880,10 @@ class $TransactionsTable extends Transactions
         DriftSqlType.string,
         data['${effectivePrefix}receipt_path'],
       ),
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -2680,6 +2915,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
   final DateTime? dueDate;
   final String? note;
   final String? receiptPath;
+  final DateTime? deletedAt;
   final DateTime createdAt;
   final DateTime updatedAt;
   const Transaction({
@@ -2696,6 +2932,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     this.dueDate,
     this.note,
     this.receiptPath,
+    this.deletedAt,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -2731,6 +2968,9 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     if (!nullToAbsent || receiptPath != null) {
       map['receipt_path'] = Variable<String>(receiptPath);
     }
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
@@ -2765,6 +3005,9 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       receiptPath: receiptPath == null && nullToAbsent
           ? const Value.absent()
           : Value(receiptPath),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
     );
@@ -2789,6 +3032,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       dueDate: serializer.fromJson<DateTime?>(json['dueDate']),
       note: serializer.fromJson<String?>(json['note']),
       receiptPath: serializer.fromJson<String?>(json['receiptPath']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
@@ -2810,6 +3054,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       'dueDate': serializer.toJson<DateTime?>(dueDate),
       'note': serializer.toJson<String?>(note),
       'receiptPath': serializer.toJson<String?>(receiptPath),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
@@ -2829,6 +3074,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     Value<DateTime?> dueDate = const Value.absent(),
     Value<String?> note = const Value.absent(),
     Value<String?> receiptPath = const Value.absent(),
+    Value<DateTime?> deletedAt = const Value.absent(),
     DateTime? createdAt,
     DateTime? updatedAt,
   }) => Transaction(
@@ -2847,6 +3093,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     dueDate: dueDate.present ? dueDate.value : this.dueDate,
     note: note.present ? note.value : this.note,
     receiptPath: receiptPath.present ? receiptPath.value : this.receiptPath,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
   );
@@ -2877,6 +3124,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       receiptPath: data.receiptPath.present
           ? data.receiptPath.value
           : this.receiptPath,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
@@ -2898,6 +3146,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
           ..write('dueDate: $dueDate, ')
           ..write('note: $note, ')
           ..write('receiptPath: $receiptPath, ')
+          ..write('deletedAt: $deletedAt, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -2919,6 +3168,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     dueDate,
     note,
     receiptPath,
+    deletedAt,
     createdAt,
     updatedAt,
   );
@@ -2939,6 +3189,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
           other.dueDate == this.dueDate &&
           other.note == this.note &&
           other.receiptPath == this.receiptPath &&
+          other.deletedAt == this.deletedAt &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
 }
@@ -2957,6 +3208,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
   final Value<DateTime?> dueDate;
   final Value<String?> note;
   final Value<String?> receiptPath;
+  final Value<DateTime?> deletedAt;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   const TransactionsCompanion({
@@ -2973,6 +3225,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     this.dueDate = const Value.absent(),
     this.note = const Value.absent(),
     this.receiptPath = const Value.absent(),
+    this.deletedAt = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
   });
@@ -2990,6 +3243,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     this.dueDate = const Value.absent(),
     this.note = const Value.absent(),
     this.receiptPath = const Value.absent(),
+    this.deletedAt = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
   }) : type = Value(type),
@@ -3009,6 +3263,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     Expression<DateTime>? dueDate,
     Expression<String>? note,
     Expression<String>? receiptPath,
+    Expression<DateTime>? deletedAt,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
   }) {
@@ -3026,6 +3281,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
       if (dueDate != null) 'due_date': dueDate,
       if (note != null) 'note': note,
       if (receiptPath != null) 'receipt_path': receiptPath,
+      if (deletedAt != null) 'deleted_at': deletedAt,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
     });
@@ -3045,6 +3301,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     Value<DateTime?>? dueDate,
     Value<String?>? note,
     Value<String?>? receiptPath,
+    Value<DateTime?>? deletedAt,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
   }) {
@@ -3062,6 +3319,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
       dueDate: dueDate ?? this.dueDate,
       note: note ?? this.note,
       receiptPath: receiptPath ?? this.receiptPath,
+      deletedAt: deletedAt ?? this.deletedAt,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -3109,6 +3367,9 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     if (receiptPath.present) {
       map['receipt_path'] = Variable<String>(receiptPath.value);
     }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -3134,6 +3395,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
           ..write('dueDate: $dueDate, ')
           ..write('note: $note, ')
           ..write('receiptPath: $receiptPath, ')
+          ..write('deletedAt: $deletedAt, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -5887,6 +6149,10 @@ typedef $$AppSettingsTableCreateCompanionBuilder =
       Value<int> monthlyBudgetMinor,
       Value<int> budgetAlertPercent,
       Value<bool> weeklyDigestEnabled,
+      Value<bool> cashCheckInEnabled,
+      Value<bool> privacyMode,
+      Value<String> languageCode,
+      Value<bool> banglaDigits,
     });
 typedef $$AppSettingsTableUpdateCompanionBuilder =
     AppSettingsCompanion Function({
@@ -5901,6 +6167,10 @@ typedef $$AppSettingsTableUpdateCompanionBuilder =
       Value<int> monthlyBudgetMinor,
       Value<int> budgetAlertPercent,
       Value<bool> weeklyDigestEnabled,
+      Value<bool> cashCheckInEnabled,
+      Value<bool> privacyMode,
+      Value<String> languageCode,
+      Value<bool> banglaDigits,
     });
 
 class $$AppSettingsTableFilterComposer
@@ -5964,6 +6234,26 @@ class $$AppSettingsTableFilterComposer
 
   ColumnFilters<bool> get weeklyDigestEnabled => $composableBuilder(
     column: $table.weeklyDigestEnabled,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get cashCheckInEnabled => $composableBuilder(
+    column: $table.cashCheckInEnabled,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get privacyMode => $composableBuilder(
+    column: $table.privacyMode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get languageCode => $composableBuilder(
+    column: $table.languageCode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get banglaDigits => $composableBuilder(
+    column: $table.banglaDigits,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -6031,6 +6321,26 @@ class $$AppSettingsTableOrderingComposer
     column: $table.weeklyDigestEnabled,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get cashCheckInEnabled => $composableBuilder(
+    column: $table.cashCheckInEnabled,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get privacyMode => $composableBuilder(
+    column: $table.privacyMode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get languageCode => $composableBuilder(
+    column: $table.languageCode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get banglaDigits => $composableBuilder(
+    column: $table.banglaDigits,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$AppSettingsTableAnnotationComposer
@@ -6092,6 +6402,26 @@ class $$AppSettingsTableAnnotationComposer
     column: $table.weeklyDigestEnabled,
     builder: (column) => column,
   );
+
+  GeneratedColumn<bool> get cashCheckInEnabled => $composableBuilder(
+    column: $table.cashCheckInEnabled,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get privacyMode => $composableBuilder(
+    column: $table.privacyMode,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get languageCode => $composableBuilder(
+    column: $table.languageCode,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get banglaDigits => $composableBuilder(
+    column: $table.banglaDigits,
+    builder: (column) => column,
+  );
 }
 
 class $$AppSettingsTableTableManager
@@ -6136,6 +6466,10 @@ class $$AppSettingsTableTableManager
                 Value<int> monthlyBudgetMinor = const Value.absent(),
                 Value<int> budgetAlertPercent = const Value.absent(),
                 Value<bool> weeklyDigestEnabled = const Value.absent(),
+                Value<bool> cashCheckInEnabled = const Value.absent(),
+                Value<bool> privacyMode = const Value.absent(),
+                Value<String> languageCode = const Value.absent(),
+                Value<bool> banglaDigits = const Value.absent(),
               }) => AppSettingsCompanion(
                 id: id,
                 currencyCode: currencyCode,
@@ -6148,6 +6482,10 @@ class $$AppSettingsTableTableManager
                 monthlyBudgetMinor: monthlyBudgetMinor,
                 budgetAlertPercent: budgetAlertPercent,
                 weeklyDigestEnabled: weeklyDigestEnabled,
+                cashCheckInEnabled: cashCheckInEnabled,
+                privacyMode: privacyMode,
+                languageCode: languageCode,
+                banglaDigits: banglaDigits,
               ),
           createCompanionCallback:
               ({
@@ -6162,6 +6500,10 @@ class $$AppSettingsTableTableManager
                 Value<int> monthlyBudgetMinor = const Value.absent(),
                 Value<int> budgetAlertPercent = const Value.absent(),
                 Value<bool> weeklyDigestEnabled = const Value.absent(),
+                Value<bool> cashCheckInEnabled = const Value.absent(),
+                Value<bool> privacyMode = const Value.absent(),
+                Value<String> languageCode = const Value.absent(),
+                Value<bool> banglaDigits = const Value.absent(),
               }) => AppSettingsCompanion.insert(
                 id: id,
                 currencyCode: currencyCode,
@@ -6174,6 +6516,10 @@ class $$AppSettingsTableTableManager
                 monthlyBudgetMinor: monthlyBudgetMinor,
                 budgetAlertPercent: budgetAlertPercent,
                 weeklyDigestEnabled: weeklyDigestEnabled,
+                cashCheckInEnabled: cashCheckInEnabled,
+                privacyMode: privacyMode,
+                languageCode: languageCode,
+                banglaDigits: banglaDigits,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -7705,6 +8051,7 @@ typedef $$TransactionsTableCreateCompanionBuilder =
       Value<DateTime?> dueDate,
       Value<String?> note,
       Value<String?> receiptPath,
+      Value<DateTime?> deletedAt,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
     });
@@ -7723,6 +8070,7 @@ typedef $$TransactionsTableUpdateCompanionBuilder =
       Value<DateTime?> dueDate,
       Value<String?> note,
       Value<String?> receiptPath,
+      Value<DateTime?> deletedAt,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
     });
@@ -7871,6 +8219,11 @@ class $$TransactionsTableFilterComposer
 
   ColumnFilters<String> get receiptPath => $composableBuilder(
     column: $table.receiptPath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -8056,6 +8409,11 @@ class $$TransactionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -8202,6 +8560,9 @@ class $$TransactionsTableAnnotationComposer
     column: $table.receiptPath,
     builder: (column) => column,
   );
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -8374,6 +8735,7 @@ class $$TransactionsTableTableManager
                 Value<DateTime?> dueDate = const Value.absent(),
                 Value<String?> note = const Value.absent(),
                 Value<String?> receiptPath = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
               }) => TransactionsCompanion(
@@ -8390,6 +8752,7 @@ class $$TransactionsTableTableManager
                 dueDate: dueDate,
                 note: note,
                 receiptPath: receiptPath,
+                deletedAt: deletedAt,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
               ),
@@ -8408,6 +8771,7 @@ class $$TransactionsTableTableManager
                 Value<DateTime?> dueDate = const Value.absent(),
                 Value<String?> note = const Value.absent(),
                 Value<String?> receiptPath = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
               }) => TransactionsCompanion.insert(
@@ -8424,6 +8788,7 @@ class $$TransactionsTableTableManager
                 dueDate: dueDate,
                 note: note,
                 receiptPath: receiptPath,
+                deletedAt: deletedAt,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
               ),

@@ -43,14 +43,18 @@ jobs:
       - name: Build split-per-abi release APKs
         run: flutter build apk --split-per-abi --release
 
+      - name: Build universal release APK
+        run: flutter build apk --release
+
       - name: Upload workflow artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: spendar-split-apks
+          name: spendar-v2-apks
           path: |
             build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
             build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
             build/app/outputs/flutter-apk/app-x86_64-release.apk
+            build/app/outputs/flutter-apk/app-release.apk
 
       - name: Point rolling latest tag to current commit
         run: |
@@ -61,10 +65,11 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: Spendar Latest Build
+          name: Spendar v2 Latest Build
           generate_release_notes: true
           make_latest: true
           files: |
             build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
             build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
             build/app/outputs/flutter-apk/app-x86_64-release.apk
+            build/app/outputs/flutter-apk/app-release.apk

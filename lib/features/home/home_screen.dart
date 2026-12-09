@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/database/app_database.dart';
 import '../../core/database/daos/analytics_dao.dart';
 import '../../core/database/daos/ledger_dao.dart';
+import '../../core/l10n/app_strings.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/services/home_widget_sync_service.dart';
 import '../../core/theme/app_theme.dart';
@@ -69,6 +70,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ref.watch(dueRecurringRulesProvider).value ?? const [];
     final goals = ref.watch(savingsGoalsProvider).value ?? const [];
     final settings = ref.watch(settingsStreamProvider).value;
+    final str = ref.watch(appStringsProvider);
     final recentTxs =
         ref.watch(recentTransactionsProvider).value ?? const <TxWithDetails>[];
     final colors = context.moneyColors;
@@ -92,9 +94,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final activityMap = ref.watch(dailyActivityMapProvider);
     final today = DateTime(now.year, now.month, now.day);
     final todayExpense = activityMap[today]?.expenseMinor ?? 0;
-    final todayFmt = formatCurrencyRaw(todayExpense, settings);
+    final todayFmt = formatCurrencyRaw(
+      todayExpense,
+      settings,
+      ignorePrivacy: true,
+    );
     final widgetSubtitle = budgetCap > 0
-        ? '${formatCurrencyRaw(safeToSpendToday, settings)} safe today'
+        ? '${formatCurrencyRaw(safeToSpendToday, settings, ignorePrivacy: true)} safe today'
         : (dueRecurring.isNotEmpty
             ? '${dueRecurring.length} bill due'
             : 'Tap + Expense to log');
@@ -128,6 +134,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }).toList()
       ..sort((a, b) => a.nextDueDate!.compareTo(b.nextDueDate!));
 
+    final isPrivacy = settings?.privacyMode ?? false;
+
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 62,
@@ -136,15 +144,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              DateFormat('EEE, MMM d').format(now),
+              formatLocalizedDigits(
+                DateFormat('EEE, MMM d').format(now),
+                settings,
+              ),
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
                 color: colors.mutedText,
                 fontWeight: FontWeight.w500,
               ),
             ),
-            const Text(
-              'Spendar',
-              style: TextStyle(
+            Text(
+              str.appName,
+              style: const TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w800,
                 letterSpacing: -0.4,
@@ -158,14 +169,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             peopleCount: people.length,
           ),
           IconButton(
+            onPressed: () => ref
+                .read(ledgerDaoProvider)
+                .updateSettings(privacyMode: !isPrivacy),
+            icon: Icon(isPrivacy ? LucideIcons.eyeOff : LucideIcons.eye),
+            tooltip: str.maskBalancesTooltip,
+          ),
+          IconButton(
             onPressed: () => context.push('/analytics'),
             icon: const Icon(LucideIcons.chartColumn),
-            tooltip: 'Analytics',
+            tooltip: str.analytics,
           ),
           IconButton(
             onPressed: () => context.push('/settings'),
             icon: const Icon(LucideIcons.settings),
-            tooltip: 'Settings',
+            tooltip: str.settings,
           ),
         ],
       ),
@@ -185,21 +203,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             netWorth: netWorth,
             monthSummary: monthSummary,
             settings: settings,
+            str: str,
           ),
-          const SizedBox(height: 14),
-          const V2QuickPresetsStrip(showTitle: false),
+          const SizedBox(height: 16),
+          const V2QuickPresetsStrip(),
           NeedsAttentionLedger(
             dueRecurring: dueRecurring,
             dueSoonPeople: dueSoonPeople,
             wallets: wallets,
             today: today,
             settings: settings,
+            str: str,
           ),
           const SizedBox(height: 20),
           WalletsAndPlanningSection(
             wallets: wallets,
             goals: goals,
             dueRecurringCount: dueRecurring.length,
+            str: str,
+            settings: settings,
           ),
           const SizedBox(height: 20),
           GroupedRecentActivity(
@@ -207,6 +229,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             today: today,
             hasDuePeople:
                 dueSoonPeople.isNotEmpty || totalToGet > 0 || totalToGive > 0,
+            str: str,
+            settings: settings,
           ),
         ],
       ),

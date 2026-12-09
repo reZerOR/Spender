@@ -384,7 +384,7 @@ void main() {
       categoryId: foodCat.id,
     );
     final snap = await db.backupDao.exportSnapshot();
-    expect(snap['schemaVersion'], 2);
+    expect(snap['schemaVersion'], 3);
     expect((snap['budgets'] as List).length, 2);
     expect((snap['recurringRules'] as List).length, 1);
     expect((snap['savingsGoals'] as List).length, 1);
@@ -394,5 +394,113 @@ void main() {
     expect((await ledger.watchSavingsGoals().first).length, 1);
     expect((await ledger.watchQuickTemplates().first).length, 1);
     expect((await ledger.watchRecurringRules().first).length, 1);
+  });
+
+  test('soft delete moves transaction to trash, supports restore, and purges after 30 days', () async {
+    final cashId = await ledger.createWallet(
+      name: 'Cash',
+      type: WalletType.cash,
+      initialBalance: 10000,
+      colorHex: 0xFFCC785C,
+      iconName: 'cash',
+    );
+    final expCats = await ledger.watchCategories(kind: CategoryKind.expense).first;
+    final txId = await ledger.createTransaction(
+      TxInput(
+        type: TxType.expense,
+        amount: 2500,
+        walletId: cashId,
+        categoryId: expCats.first.id,
+        occurredAt: DateTime.now(),
+        note: 'Coffee',
+      ),
+    );
+    expect((await ledger.watchWalletById(cashId).first)!.currentBalance, 7500);
+
+    // Soft delete moves to trash and restores balance
+    await ledger.deleteTransaction(txId);
+    expect((await ledger.watchWalletById(cashId).first)!.currentBalance, 10000);
+    expect((await ledger.watchTransactions(const TxFilter()).first).length, 0);
+    expect((await ledger.watchTrashedTransactions().first).length, 1);
+
+    // Restore brings it back and re-applies balance
+    await ledger.restoreTransaction(txId);
+    expect((await ledger.watchWalletById(cashId).first)!.currentBalance, 7500);
+    expect((await ledger.watchTransactions(const TxFilter()).first).length, 1);
+    expect((await ledger.watchTrashedTransactions().first).length, 0);
+
+    // Purge expired items older than 30 days
+    await ledger.deleteTransaction(txId);
+    final purged = await ledger.purgeExpiredTrash(
+      retention: const Duration(seconds: -1),
+    );
+    expect(purged, 1);
+    expect((await ledger.watchTrashedTransactions().first).length, 0);
+  });
+
+  test('MonthlyInsights computes month-vs-last-month, top payees, forecast & unusual alerts', () async {
+    final cashId = await ledger.createWallet(
+      name: 'Cash',
+      type: WalletType.cash,
+      initialBalance: 500000,
+      colorHex: 0xFFCC785C,
+      iconName: 'cash',
+    );
+    final expCats = await ledger.watchCategories(kind: CategoryKind.expense).first;
+    final foodCat = expCats.first;
+
+    // Previous month (Oct 2026): 100.00
+    await ledger.createTransaction(
+      TxInput(
+        type: TxType.expense,
+        amount: 10000,
+        walletId: cashId,
+        categoryId: foodCat.id,
+        occurredAt: DateTime(2026, 10, 10),
+        note: 'Coffee',
+      ),
+    );
+    // Current month (Nov 2026): 2x Coffee (1000 each) + 1x Big Dinner (20000)
+    await ledger.createTransaction(
+      TxInput(
+        type: TxType.expense,
+        amount: 1000,
+        walletId: cashId,
+        categoryId: foodCat.id,
+        occurredAt: DateTime(2026, 11, 2),
+        note: 'Coffee',
+      ),
+    );
+    await ledger.createTransaction(
+      TxInput(
+        type: TxType.expense,
+        amount: 1000,
+        walletId: cashId,
+        categoryId: foodCat.id,
+        occurredAt: DateTime(2026, 11, 4),
+        note: 'Coffee',
+      ),
+    );
+    await ledger.createTransaction(
+      TxInput(
+        type: TxType.expense,
+        amount: 20000,
+        walletId: cashId,
+        categoryId: foodCat.id,
+        occurredAt: DateTime(2026, 11, 8),
+        note: 'Big Dinner',
+      ),
+    );
+
+    final insights = await db.analyticsDao
+        .watchMonthlyInsights(DateTime(2026, 11, 1))
+        .first;
+    expect(insights.currentExpense, 22000);
+    expect(insights.previousExpense, 10000);
+    expect(insights.expenseChangePercent, closeTo(120.0, 0.1));
+    expect(insights.topPayees.first.name, 'Big Dinner');
+    expect(insights.topPayees[1].name, 'Coffee');
+    expect(insights.topPayees[1].count, 2);
+    expect(insights.unusualAlerts, isNotEmpty);
   });
 }

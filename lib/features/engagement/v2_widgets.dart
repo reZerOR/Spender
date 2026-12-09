@@ -8,6 +8,7 @@ import '../../core/constants/icon_catalog.dart';
 import '../../core/database/app_database.dart';
 import '../../core/database/daos/ledger_dao.dart';
 import '../../core/database/tables/enums.dart';
+import '../../core/l10n/app_strings.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/money_formatter.dart';
@@ -466,6 +467,7 @@ class V2QuickPresetsStrip extends ConsumerWidget {
         ref.watch(quickTemplatesProvider).value ??
         const <QuickTemplateWithDetails>[];
     final settings = ref.watch(settingsStreamProvider).value;
+    final str = ref.watch(appStringsProvider);
     final colors = context.moneyColors;
 
     return Column(
@@ -473,7 +475,7 @@ class V2QuickPresetsStrip extends ConsumerWidget {
       children: [
         if (showTitle) ...[
           Text(
-            '1-Tap Quick Log',
+            str.quickActions,
             style: Theme.of(
               context,
             ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
@@ -484,6 +486,49 @@ class V2QuickPresetsStrip extends ConsumerWidget {
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
+              _uniformQuickPill(
+                context,
+                icon: LucideIcons.circleMinus,
+                iconColor: colors.expense,
+                label: str.expense,
+                onTap: () => showQuickAddSheet(
+                  context,
+                  initialMode: QuickAddMode.expense,
+                ),
+              ),
+              const SizedBox(width: 8),
+              _uniformQuickPill(
+                context,
+                icon: LucideIcons.circlePlus,
+                iconColor: colors.income,
+                label: str.income,
+                onTap: () => showQuickAddSheet(
+                  context,
+                  initialMode: QuickAddMode.income,
+                ),
+              ),
+              const SizedBox(width: 8),
+              _uniformQuickPill(
+                context,
+                icon: LucideIcons.arrowLeftRight,
+                iconColor: colors.transfer,
+                label: str.transfer,
+                onTap: () => showQuickAddSheet(
+                  context,
+                  initialMode: QuickAddMode.transfer,
+                ),
+              ),
+              const SizedBox(width: 8),
+              _uniformQuickPill(
+                context,
+                icon: LucideIcons.users,
+                iconColor: AppColors.primary,
+                label: str.people,
+                onTap: () => showQuickAddSheet(
+                  context,
+                  initialMode: QuickAddMode.people,
+                ),
+              ),
               ...pinnedTemplates.map((tpl) {
                 final t = tpl.template;
                 final type = TxType.fromDb(t.type);
@@ -494,7 +539,7 @@ class V2QuickPresetsStrip extends ConsumerWidget {
                     ? Color(tpl.category!.colorHex)
                     : AppColors.primary;
                 return Padding(
-                  padding: const EdgeInsets.only(right: 8),
+                  padding: const EdgeInsets.only(left: 8),
                   child: InputChip(
                     avatar: Icon(icon, size: 15, color: color),
                     label: Text(
@@ -517,7 +562,7 @@ class V2QuickPresetsStrip extends ConsumerWidget {
               }),
               ...snapshot.presets.map((p) {
                 return Padding(
-                  padding: const EdgeInsets.only(right: 8),
+                  padding: const EdgeInsets.only(left: 8),
                   child: ActionChip(
                     avatar: Icon(
                       IconCatalog.byName(p.iconName),
@@ -539,49 +584,6 @@ class V2QuickPresetsStrip extends ConsumerWidget {
                   ),
                 );
               }),
-              _uniformQuickPill(
-                context,
-                icon: LucideIcons.circleMinus,
-                iconColor: colors.expense,
-                label: 'Expense',
-                onTap: () => showQuickAddSheet(
-                  context,
-                  initialMode: QuickAddMode.expense,
-                ),
-              ),
-              const SizedBox(width: 8),
-              _uniformQuickPill(
-                context,
-                icon: LucideIcons.circlePlus,
-                iconColor: colors.income,
-                label: 'Income',
-                onTap: () => showQuickAddSheet(
-                  context,
-                  initialMode: QuickAddMode.income,
-                ),
-              ),
-              const SizedBox(width: 8),
-              _uniformQuickPill(
-                context,
-                icon: LucideIcons.arrowLeftRight,
-                iconColor: colors.transfer,
-                label: 'Transfer',
-                onTap: () => showQuickAddSheet(
-                  context,
-                  initialMode: QuickAddMode.transfer,
-                ),
-              ),
-              const SizedBox(width: 8),
-              _uniformQuickPill(
-                context,
-                icon: LucideIcons.users,
-                iconColor: AppColors.primary,
-                label: 'People',
-                onTap: () => showQuickAddSheet(
-                  context,
-                  initialMode: QuickAddMode.people,
-                ),
-              ),
             ],
           ),
         ),
@@ -676,6 +678,7 @@ class V2CashCheckInCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final prefs = ref.watch(v2PrefsProvider).value;
     final settings = ref.watch(settingsStreamProvider).value;
+    if (settings?.cashCheckInEnabled != true) return const SizedBox.shrink();
     final colors = context.moneyColors;
     final cashWallet = wallets
         .where((w) => WalletType.fromDb(w.type) == WalletType.cash)
@@ -741,7 +744,7 @@ class V2WeeklyMysteryAuditCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsStreamProvider).value;
-    if (settings?.weeklyDigestEnabled == false) {
+    if (settings?.weeklyDigestEnabled != true) {
       return const SizedBox.shrink();
     }
 

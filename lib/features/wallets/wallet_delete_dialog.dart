@@ -84,7 +84,7 @@ Future<bool> showDeleteWalletFlow({
           ),
           OutlinedButton(
             onPressed: () => Navigator.pop(ctx, 'hide'),
-            child: const Text('Hide from Active List'),
+            child: const Text('Archive Wallet'),
           ),
           if (otherWallets.isNotEmpty && targetId != null)
             FilledButton(

@@ -256,6 +256,8 @@ class LedgerDao extends DatabaseAccessor<AppDatabase> with _$LedgerDaoMixin {
       leftOuterJoin(people, people.id.equalsExp(transactions.personId)),
     ]);
 
+    query.where(transactions.deletedAt.isNull());
+
     if (filter.type != null) {
       query.where(transactions.type.equals(filter.type!.dbValue));
     }
@@ -291,63 +293,100 @@ class LedgerDao extends DatabaseAccessor<AppDatabase> with _$LedgerDaoMixin {
       query.limit(filter.limit!);
     }
 
-    return query.watch().asyncMap((rows) async {
-      if (rows.isEmpty) return const <TxWithDetails>[];
+    return query.watch().asyncMap((rows) => _hydrateTxRows(
+          rows,
+          fromWallet: fromWallet,
+          destWallet: destWallet,
+          searchQuery: filter.searchQuery,
+        ));
+  }
 
-      final txIds = rows.map((r) => r.readTable(transactions).id).toList();
-      final tagRows = await (select(transactionTags).join([
-        innerJoin(tags, tags.id.equalsExp(transactionTags.tagId)),
-      ])..where(transactionTags.transactionId.isIn(txIds)))
-          .get();
+  Stream<List<TxWithDetails>> watchTrashedTransactions() {
+    final fromWallet = alias(wallets, 'trash_from_wallet');
+    final destWallet = alias(wallets, 'trash_to_wallet');
 
-      final tagsByTx = <int, List<Tag>>{};
-      for (final tr in tagRows) {
-        final link = tr.readTable(transactionTags);
-        final tag = tr.readTable(tags);
-        tagsByTx.putIfAbsent(link.transactionId, () => []).add(tag);
-      }
+    final query = select(transactions).join([
+      leftOuterJoin(fromWallet, fromWallet.id.equalsExp(transactions.walletId)),
+      leftOuterJoin(destWallet, destWallet.id.equalsExp(transactions.toWalletId)),
+      leftOuterJoin(categories, categories.id.equalsExp(transactions.categoryId)),
+      leftOuterJoin(people, people.id.equalsExp(transactions.personId)),
+    ])
+      ..where(transactions.deletedAt.isNotNull())
+      ..orderBy([
+        OrderingTerm.desc(transactions.deletedAt),
+        OrderingTerm.desc(transactions.id),
+      ]);
 
-      final q = filter.searchQuery.trim().toLowerCase();
-      final results = <TxWithDetails>[];
-
-      for (final row in rows) {
-        final tx = row.readTable(transactions);
-        final w = row.readTableOrNull(fromWallet);
-        final tw = row.readTableOrNull(destWallet);
-        final cat = row.readTableOrNull(categories);
-        final person = row.readTableOrNull(people);
-        final txTags = tagsByTx[tx.id] ?? const <Tag>[];
-
-        if (q.isNotEmpty) {
-          final matchesNote = (tx.note ?? '').toLowerCase().contains(q);
-          final matchesCat = (cat?.name ?? '').toLowerCase().contains(q);
-          final matchesPerson = (person?.name ?? '').toLowerCase().contains(q);
-          final matchesWallet = (w?.name ?? '').toLowerCase().contains(q) ||
-              (tw?.name ?? '').toLowerCase().contains(q);
-          final matchesTag = txTags.any((t) => t.name.toLowerCase().contains(q));
-          if (!matchesNote &&
-              !matchesCat &&
-              !matchesPerson &&
-              !matchesWallet &&
-              !matchesTag) {
-            continue;
-          }
-        }
-
-        results.add(
-          TxWithDetails(
-            transaction: tx,
-            wallet: w,
-            toWallet: tw,
-            category: cat,
-            person: person,
-            tags: txTags,
+    return query.watch().asyncMap(
+          (rows) => _hydrateTxRows(
+            rows,
+            fromWallet: fromWallet,
+            destWallet: destWallet,
           ),
         );
+  }
+
+  Future<List<TxWithDetails>> _hydrateTxRows(
+    List<TypedResult> rows, {
+    required $WalletsTable fromWallet,
+    required $WalletsTable destWallet,
+    String searchQuery = '',
+  }) async {
+    if (rows.isEmpty) return const <TxWithDetails>[];
+
+    final txIds = rows.map((r) => r.readTable(transactions).id).toList();
+    final tagRows = await (select(transactionTags).join([
+      innerJoin(tags, tags.id.equalsExp(transactionTags.tagId)),
+    ])..where(transactionTags.transactionId.isIn(txIds)))
+        .get();
+
+    final tagsByTx = <int, List<Tag>>{};
+    for (final tr in tagRows) {
+      final link = tr.readTable(transactionTags);
+      final tag = tr.readTable(tags);
+      tagsByTx.putIfAbsent(link.transactionId, () => []).add(tag);
+    }
+
+    final q = searchQuery.trim().toLowerCase();
+    final results = <TxWithDetails>[];
+
+    for (final row in rows) {
+      final tx = row.readTable(transactions);
+      final w = row.readTableOrNull(fromWallet);
+      final tw = row.readTableOrNull(destWallet);
+      final cat = row.readTableOrNull(categories);
+      final person = row.readTableOrNull(people);
+      final txTags = tagsByTx[tx.id] ?? const <Tag>[];
+
+      if (q.isNotEmpty) {
+        final matchesNote = (tx.note ?? '').toLowerCase().contains(q);
+        final matchesCat = (cat?.name ?? '').toLowerCase().contains(q);
+        final matchesPerson = (person?.name ?? '').toLowerCase().contains(q);
+        final matchesWallet = (w?.name ?? '').toLowerCase().contains(q) ||
+            (tw?.name ?? '').toLowerCase().contains(q);
+        final matchesTag = txTags.any((t) => t.name.toLowerCase().contains(q));
+        if (!matchesNote &&
+            !matchesCat &&
+            !matchesPerson &&
+            !matchesWallet &&
+            !matchesTag) {
+          continue;
+        }
       }
 
-      return results;
-    });
+      results.add(
+        TxWithDetails(
+          transaction: tx,
+          wallet: w,
+          toWallet: tw,
+          category: cat,
+          person: person,
+          tags: txTags,
+        ),
+      );
+    }
+
+    return results;
   }
 
   // ---------------------------------------------------------------------------
@@ -400,6 +439,10 @@ class LedgerDao extends DatabaseAccessor<AppDatabase> with _$LedgerDaoMixin {
     int? monthlyBudgetMinor,
     int? budgetAlertPercent,
     bool? weeklyDigestEnabled,
+    bool? cashCheckInEnabled,
+    bool? privacyMode,
+    String? languageCode,
+    bool? banglaDigits,
   }) async {
     await (update(appSettings)..where((t) => t.id.equals(1))).write(
       AppSettingsCompanion(
@@ -426,6 +469,15 @@ class LedgerDao extends DatabaseAccessor<AppDatabase> with _$LedgerDaoMixin {
         weeklyDigestEnabled: weeklyDigestEnabled != null
             ? Value(weeklyDigestEnabled)
             : const Value.absent(),
+        cashCheckInEnabled: cashCheckInEnabled != null
+            ? Value(cashCheckInEnabled)
+            : const Value.absent(),
+        privacyMode:
+            privacyMode != null ? Value(privacyMode) : const Value.absent(),
+        languageCode:
+            languageCode != null ? Value(languageCode) : const Value.absent(),
+        banglaDigits:
+            banglaDigits != null ? Value(banglaDigits) : const Value.absent(),
       ),
     );
   }
@@ -503,7 +555,9 @@ class LedgerDao extends DatabaseAccessor<AppDatabase> with _$LedgerDaoMixin {
   Future<int> getWalletTransactionCount(int walletId) async {
     final rows = await (select(transactions)
           ..where(
-            (t) => t.walletId.equals(walletId) | t.toWalletId.equals(walletId),
+            (t) =>
+                t.deletedAt.isNull() &
+                (t.walletId.equals(walletId) | t.toWalletId.equals(walletId)),
           ))
         .get();
     return rows.length;
@@ -515,6 +569,14 @@ class LedgerDao extends DatabaseAccessor<AppDatabase> with _$LedgerDaoMixin {
       if (txCount > 0) {
         throw StateError('Cannot directly delete a wallet with transactions.');
       }
+      await (delete(transactions)
+            ..where(
+              (t) =>
+                  t.deletedAt.isNotNull() &
+                  (t.walletId.equals(walletId) |
+                      t.toWalletId.equals(walletId)),
+            ))
+          .go();
       await (delete(wallets)..where((t) => t.id.equals(walletId))).go();
     });
   }
@@ -608,7 +670,9 @@ class LedgerDao extends DatabaseAccessor<AppDatabase> with _$LedgerDaoMixin {
 
   Future<int> getCategoryTransactionCount(int categoryId) async {
     final rows = await (select(transactions)
-          ..where((t) => t.categoryId.equals(categoryId)))
+          ..where(
+            (t) => t.deletedAt.isNull() & t.categoryId.equals(categoryId),
+          ))
         .get();
     return rows.length;
   }
@@ -620,6 +684,12 @@ class LedgerDao extends DatabaseAccessor<AppDatabase> with _$LedgerDaoMixin {
     await transaction(() async {
       final count = await getCategoryTransactionCount(categoryId);
       if (count == 0) {
+        await (update(transactions)
+              ..where(
+                (t) =>
+                    t.deletedAt.isNotNull() & t.categoryId.equals(categoryId),
+              ))
+            .write(const TransactionsCompanion(categoryId: Value(null)));
         await (delete(categories)..where((t) => t.id.equals(categoryId))).go();
         return;
       }
@@ -679,7 +749,9 @@ class LedgerDao extends DatabaseAccessor<AppDatabase> with _$LedgerDaoMixin {
   Future<void> deletePersonWithHistory(int personId) async {
     await transaction(() async {
       final personTxs = await (select(transactions)
-            ..where((t) => t.personId.equals(personId)))
+            ..where(
+              (t) => t.deletedAt.isNull() & t.personId.equals(personId),
+            ))
           .get();
       for (final tx in personTxs) {
         await _applyTransactionEffect(tx, multiplier: -1);
@@ -895,13 +967,70 @@ class LedgerDao extends DatabaseAccessor<AppDatabase> with _$LedgerDaoMixin {
     await transaction(() async {
       final oldTx = await (select(transactions)..where((t) => t.id.equals(txId)))
           .getSingle();
+      if (oldTx.deletedAt != null) return;
       await _applyTransactionEffect(oldTx, multiplier: -1);
-      await (delete(transactions)..where((t) => t.id.equals(txId))).go();
+      final now = DateTime.now();
+      await (update(transactions)..where((t) => t.id.equals(txId))).write(
+        TransactionsCompanion(
+          deletedAt: Value(now),
+          updatedAt: Value(now),
+        ),
+      );
 
       if (oldTx.personId != null) {
         await _refreshPersonDueDate(oldTx.personId!);
       }
     });
+  }
+
+  Future<void> restoreTransaction(int txId) async {
+    await transaction(() async {
+      final tx = await (select(transactions)..where((t) => t.id.equals(txId)))
+          .getSingleOrNull();
+      if (tx == null || tx.deletedAt == null) return;
+      await _applyTransactionEffect(tx, multiplier: 1);
+      await (update(transactions)..where((t) => t.id.equals(txId))).write(
+        TransactionsCompanion(
+          deletedAt: const Value(null),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+      if (tx.personId != null) {
+        await _refreshPersonDueDate(tx.personId!);
+      }
+    });
+  }
+
+  Future<void> permanentlyDeleteTransaction(int txId) async {
+    await transaction(() async {
+      final oldTx = await (select(transactions)..where((t) => t.id.equals(txId)))
+          .getSingleOrNull();
+      if (oldTx == null) return;
+      if (oldTx.deletedAt == null) {
+        await _applyTransactionEffect(oldTx, multiplier: -1);
+      }
+      await (delete(transactions)..where((t) => t.id.equals(txId))).go();
+      if (oldTx.personId != null) {
+        await _refreshPersonDueDate(oldTx.personId!);
+      }
+    });
+  }
+
+  Future<void> emptyTrash() async {
+    await (delete(transactions)..where((t) => t.deletedAt.isNotNull())).go();
+  }
+
+  Future<int> purgeExpiredTrash({
+    Duration retention = const Duration(days: 30),
+  }) async {
+    final cutoff = DateTime.now().subtract(retention);
+    return (delete(transactions)
+          ..where(
+            (t) =>
+                t.deletedAt.isNotNull() &
+                t.deletedAt.isSmallerThanValue(cutoff),
+          ))
+        .go();
   }
 
   Future<void> _applyTransactionEffect(
@@ -1006,6 +1135,7 @@ class LedgerDao extends DatabaseAccessor<AppDatabase> with _$LedgerDaoMixin {
     final preferredRows = await (select(transactions)
           ..where(
             (t) =>
+                t.deletedAt.isNull() &
                 t.personId.equals(personId) &
                 t.type.equals(preferredType) &
                 t.dueDate.isNotNull(),
@@ -1017,7 +1147,12 @@ class LedgerDao extends DatabaseAccessor<AppDatabase> with _$LedgerDaoMixin {
     DateTime? nextDue = preferredRows.isNotEmpty ? preferredRows.first.dueDate : null;
     if (nextDue == null) {
       final fallbackRows = await (select(transactions)
-            ..where((t) => t.personId.equals(personId) & t.dueDate.isNotNull())
+            ..where(
+              (t) =>
+                  t.deletedAt.isNull() &
+                  t.personId.equals(personId) &
+                  t.dueDate.isNotNull(),
+            )
             ..orderBy([(t) => OrderingTerm.desc(t.occurredAt)])
             ..limit(1))
           .get();
@@ -1055,7 +1190,9 @@ class LedgerDao extends DatabaseAccessor<AppDatabase> with _$LedgerDaoMixin {
         .getSingle();
     final txs = await (select(transactions)
           ..where(
-            (t) => t.walletId.equals(walletId) | t.toWalletId.equals(walletId),
+            (t) =>
+                t.deletedAt.isNull() &
+                (t.walletId.equals(walletId) | t.toWalletId.equals(walletId)),
           ))
         .get();
 
@@ -1100,7 +1237,9 @@ class LedgerDao extends DatabaseAccessor<AppDatabase> with _$LedgerDaoMixin {
 
   Future<void> _recalculatePersonBalance(int personId) async {
     final txs = await (select(transactions)
-          ..where((t) => t.personId.equals(personId)))
+          ..where(
+            (t) => t.deletedAt.isNull() & t.personId.equals(personId),
+          ))
         .get();
     var net = 0;
     for (final tx in txs) {
@@ -1150,6 +1289,7 @@ class LedgerDao extends DatabaseAccessor<AppDatabase> with _$LedgerDaoMixin {
       final txRows = await (select(transactions)
             ..where(
               (t) =>
+                  t.deletedAt.isNull() &
                   t.type.equals(TxType.expense.dbValue) &
                   t.occurredAt.isBiggerOrEqualValue(start) &
                   t.occurredAt.isSmallerOrEqualValue(end),

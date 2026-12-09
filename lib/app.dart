@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/providers/app_providers.dart';
 import 'core/router/app_router.dart';
+import 'core/security/privacy_screen_service.dart';
 import 'core/services/home_widget_sync_service.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/liquid_glass_surface.dart';
@@ -19,6 +20,7 @@ class ExpenseTrackApp extends ConsumerStatefulWidget {
 class _ExpenseTrackAppState extends ConsumerState<ExpenseTrackApp>
     with WidgetsBindingObserver {
   bool _checkedInitialLock = false;
+  bool? _lastSecureScreen;
   StreamSubscription<Uri?>? _widgetClickSub;
 
   @override
@@ -26,6 +28,11 @@ class _ExpenseTrackAppState extends ConsumerState<ExpenseTrackApp>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _initWidgetLinks();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        unawaited(ref.read(ledgerDaoProvider).purgeExpiredTrash());
+      }
+    });
   }
 
   Future<void> _initWidgetLinks() async {
@@ -79,6 +86,12 @@ class _ExpenseTrackAppState extends ConsumerState<ExpenseTrackApp>
           ref.read(isAppLockedProvider.notifier).setLocked(true);
         });
       }
+    }
+
+    final shouldSecure = settings?.appLockEnabled ?? false;
+    if (_lastSecureScreen != shouldSecure) {
+      _lastSecureScreen = shouldSecure;
+      unawaited(PrivacyScreenService.setSecureScreen(shouldSecure));
     }
 
     final router = ref.watch(appRouterProvider);

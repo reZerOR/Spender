@@ -4,10 +4,13 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/constants/currencies.dart';
+import '../../core/l10n/app_strings.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/money_text.dart';
 import '../engagement/v2_engagement_service.dart';
+import '../transactions/trash_screen.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -16,11 +19,12 @@ class SettingsScreen extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     String currentCode,
+    AppStrings str,
   ) async {
     final chosen = await showDialog<CurrencyOption>(
       context: context,
       builder: (ctx) => SimpleDialog(
-        title: const Text('Select Primary Currency'),
+        title: Text(str.isBn ? 'প্রধান মুদ্রা নির্বাচন করুন' : 'Select Primary Currency'),
         children: kCurrencyOptions.map((c) {
           return SimpleDialogOption(
             onPressed: () => Navigator.pop(ctx, c),
@@ -51,10 +55,53 @@ class SettingsScreen extends ConsumerWidget {
     }
   }
 
+  Future<void> _pickLanguage(
+    BuildContext context,
+    WidgetRef ref,
+    String currentLang,
+    AppStrings str,
+  ) async {
+    final chosen = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: Text(str.language),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, 'en'),
+            child: Row(
+              children: [
+                const Expanded(child: Text('English')),
+                if (currentLang == 'en')
+                  const Icon(LucideIcons.check, color: AppColors.primary),
+              ],
+            ),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, 'bn'),
+            child: Row(
+              children: [
+                const Expanded(child: Text('বাংলা (Bangla)')),
+                if (currentLang == 'bn')
+                  const Icon(LucideIcons.check, color: AppColors.primary),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    if (chosen != null) {
+      await ref.read(ledgerDaoProvider).updateSettings(
+            languageCode: chosen,
+            banglaDigits: chosen == 'bn',
+          );
+    }
+  }
+
   Future<void> _pickTheme(
     BuildContext context,
     WidgetRef ref,
     String currentMode,
+    AppStrings str,
   ) async {
     final chosen = await showModalBottomSheet<AppThemePreset>(
       context: context,
@@ -67,7 +114,7 @@ class SettingsScreen extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Choose Theme',
+              str.isBn ? 'থিম বেছে নিন' : 'Choose Theme',
               style: Theme.of(ctx)
                   .textTheme
                   .titleLarge
@@ -198,11 +245,12 @@ class SettingsScreen extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     CheckInMoment current,
+    AppStrings str,
   ) async {
     final chosen = await showDialog<CheckInMoment>(
       context: context,
       builder: (ctx) => SimpleDialog(
-        title: const Text('Daily Check-in Moment'),
+        title: Text(str.dailyCheckInReminder),
         children: CheckInMoment.values.map((m) {
           return SimpleDialogOption(
             onPressed: () => Navigator.pop(ctx, m),
@@ -225,12 +273,15 @@ class SettingsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsStreamProvider).value;
-    final hiddenCount = ref.watch(hiddenWalletsProvider).value?.length ?? 0;
+    final str = ref.watch(appStringsProvider);
+    final trashedCount =
+        ref.watch(trashedTransactionsProvider).value?.length ?? 0;
     final checkInMoment =
         ref.watch(v2CheckInMomentProvider).value ?? CheckInMoment.evening;
+    final currentLang = settings?.languageCode ?? 'en';
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
+      appBar: AppBar(title: Text(str.settings)),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -239,7 +290,7 @@ class SettingsScreen extends ConsumerWidget {
               children: [
                 ListTile(
                   leading: const Icon(LucideIcons.arrowLeftRight),
-                  title: const Text('Primary Currency'),
+                  title: Text(str.primaryCurrency),
                   subtitle: Text(
                     '${settings?.currencySymbol ?? '৳'} ${settings?.currencyCode ?? 'BDT'}',
                   ),
@@ -248,34 +299,224 @@ class SettingsScreen extends ConsumerWidget {
                     context,
                     ref,
                     settings?.currencyCode ?? 'BDT',
+                    str,
                   ),
                 ),
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(LucideIcons.palette),
-                  title: const Text('Theme'),
+                  title: Text(str.theme),
                   subtitle: Text(AppThemePreset.fromDb(settings?.themeMode).label),
                   trailing: const Icon(LucideIcons.chevronRight),
                   onTap: () => _pickTheme(
                     context,
                     ref,
                     settings?.themeMode ?? 'system',
+                    str,
                   ),
                 ),
                 const Divider(height: 1),
                 ListTile(
-                  leading: const Icon(LucideIcons.bellRing),
-                  title: const Text('Daily Check-in Reminder'),
-                  subtitle: Text(checkInMoment.label),
+                  leading: const Icon(LucideIcons.languages),
+                  title: Text(str.language),
+                  subtitle: Text(
+                    currentLang == 'bn' ? 'বাংলা (Bangla)' : 'English',
+                  ),
                   trailing: const Icon(LucideIcons.chevronRight),
-                  onTap: () => _pickCheckInMoment(context, ref, checkInMoment),
+                  onTap: () => _pickLanguage(context, ref, currentLang, str),
+                ),
+                const Divider(height: 1),
+                SwitchListTile.adaptive(
+                  secondary: const Icon(LucideIcons.hash),
+                  title: Text(str.banglaDigitsLabel),
+                  value: settings?.banglaDigits ?? false,
+                  onChanged: (v) => ref
+                      .read(ledgerDaoProvider)
+                      .updateSettings(banglaDigits: v),
+                ),
+                const Divider(height: 1),
+                SwitchListTile.adaptive(
+                  secondary: const Icon(LucideIcons.eyeOff),
+                  title: Text(str.privacyModeLabel),
+                  value: settings?.privacyMode ?? false,
+                  onChanged: (v) => ref
+                      .read(ledgerDaoProvider)
+                      .updateSettings(privacyMode: v),
                 ),
                 const Divider(height: 1),
                 ListTile(
+                  leading: const Icon(LucideIcons.bellRing),
+                  title: Text(str.dailyCheckInReminder),
+                  subtitle: Text(checkInMoment.label),
+                  trailing: const Icon(LucideIcons.chevronRight),
+                  onTap: () =>
+                      _pickCheckInMoment(context, ref, checkInMoment, str),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          Card(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(LucideIcons.gauge),
+                  title: Text(str.monthlyBudgets),
+                  subtitle: Text(
+                    str.isBn
+                        ? 'ক্যাটাগরি সীমা ও দৈনিক সেফ-টু-স্পেন্ড'
+                        : 'Category caps & daily Safe-to-Spend',
+                  ),
+                  trailing: const Icon(LucideIcons.chevronRight),
+                  onTap: () => context.push('/budgets'),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(LucideIcons.repeat),
+                  title: Text(str.recurringBills),
+                  subtitle: Text(
+                    str.isBn
+                        ? 'নিয়মিত ভাড়া, বিল ও ১-ট্যাপ পরিশোধ'
+                        : 'Scheduled rent, bills & 1-tap pay',
+                  ),
+                  trailing: const Icon(LucideIcons.chevronRight),
+                  onTap: () => context.push('/recurring'),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(LucideIcons.piggyBank),
+                  title: Text(str.savingsGoals),
+                  subtitle: Text(
+                    str.isBn
+                        ? 'টার্গেট ও সঞ্চয়ের মাইলফলক'
+                        : 'Track target pots & milestones',
+                  ),
+                  trailing: const Icon(LucideIcons.chevronRight),
+                  onTap: () => context.push('/goals'),
+                ),
+                const Divider(height: 1),
+                SwitchListTile.adaptive(
+                  secondary: const Icon(LucideIcons.banknote),
+                  title: Text(str.cashRealityOptIn),
+                  subtitle: Text(str.cashRealitySubtitle),
+                  value: settings?.cashCheckInEnabled ?? false,
+                  onChanged: (v) => ref
+                      .read(ledgerDaoProvider)
+                      .updateSettings(cashCheckInEnabled: v),
+                ),
+                const Divider(height: 1),
+                SwitchListTile.adaptive(
+                  secondary: const Icon(LucideIcons.sparkles),
+                  title: Text(str.weeklyMysteryAudit),
+                  subtitle: Text(str.weeklyMysteryAuditSubtitle),
+                  value: settings?.weeklyDigestEnabled ?? false,
+                  onChanged: (v) => ref
+                      .read(ledgerDaoProvider)
+                      .updateSettings(weeklyDigestEnabled: v),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          Card(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(LucideIcons.layoutGrid),
+                  title: Text(str.categories),
+                  subtitle: Text(
+                    str.isBn
+                        ? 'আয় ও খরচের ক্যাটাগরি কাস্টমাইজ করুন'
+                        : 'Customize Expense & Income categories',
+                  ),
+                  trailing: const Icon(LucideIcons.chevronRight),
+                  onTap: () => context.push('/settings/categories'),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(LucideIcons.tag),
+                  title: Text(str.tags),
+                  subtitle: Text(
+                    str.isBn
+                        ? 'লেনদেনের জন্য #ট্যাগ ম্যানেজ করুন'
+                        : 'Manage #tags for transactions',
+                  ),
+                  trailing: const Icon(LucideIcons.chevronRight),
+                  onTap: () => context.push('/settings/tags'),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(LucideIcons.trash2),
+                  title: Text(str.trash),
+                  subtitle: Text(
+                    formatLocalizedDigits(
+                      str.isBn
+                          ? '$trashedCountটি আইটেম (৩০ দিনে অটো মুছবে)'
+                          : '$trashedCount items (auto-purged after 30 days)',
+                      settings,
+                    ),
+                  ),
+                  trailing: const Icon(LucideIcons.chevronRight),
+                  onTap: () => context.push('/trash'),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          Card(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(LucideIcons.cloudUpload),
+                  title: Text(str.backupRestore),
+                  subtitle: Text(
+                    str.isBn
+                        ? 'লোকাল JSON ব্যাকআপ ও CSV স্প্রেডশিট'
+                        : 'Local JSON snapshots & spreadsheets',
+                  ),
+                  trailing: const Icon(LucideIcons.chevronRight),
+                  onTap: () => context.push('/settings/backup'),
+                ),
+                const Divider(height: 1),
+                SwitchListTile.adaptive(
+                  secondary: const Icon(LucideIcons.lock),
+                  title: Text(str.appLock),
+                  subtitle: Text(str.appLockSubtitle),
+                  value: settings?.appLockEnabled ?? false,
+                  onChanged: (v) => _toggleAppLock(context, ref, v),
+                ),
+                if (settings?.appLockEnabled == true) ...[
+                  const Divider(height: 1),
+                  SwitchListTile.adaptive(
+                    secondary: const Icon(LucideIcons.fingerprintPattern),
+                    title: Text(
+                      str.isBn
+                          ? 'ফিঙ্গারপ্রিন্ট / ফেস আনলক'
+                          : 'Use Fingerprint / Face Unlock',
+                    ),
+                    value: settings?.biometricEnabled ?? false,
+                    onChanged: (v) => ref
+                        .read(ledgerDaoProvider)
+                        .updateSettings(biometricEnabled: v),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          Card(
+            child: ExpansionTile(
+              leading: const Icon(LucideIcons.slidersHorizontal),
+              title: Text(str.advanced),
+              children: [
+                const Divider(height: 1),
+                ListTile(
                   leading: const Icon(LucideIcons.send),
-                  title: const Text('Send Test Notification'),
-                  subtitle: const Text(
-                    'Verify Android permissions & check your phone shade',
+                  title: Text(str.sendTestNotification),
+                  subtitle: Text(
+                    str.isBn
+                        ? 'অ্যান্ড্রয়েড নোটিফিকেশন পারমিশন যাচাই করুন'
+                        : 'Verify Android permissions & check your phone shade',
                   ),
                   trailing: const Icon(LucideIcons.chevronRight),
                   onTap: () async {
@@ -292,130 +533,31 @@ class SettingsScreen extends ConsumerWidget {
                     );
                   },
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          Card(
-            child: Column(
-              children: [
-                ListTile(
-                  leading: const Icon(LucideIcons.gauge),
-                  title: const Text('Monthly Budgets'),
-                  subtitle: const Text('Category caps & daily Safe-to-Spend'),
-                  trailing: const Icon(LucideIcons.chevronRight),
-                  onTap: () => context.push('/budgets'),
-                ),
                 const Divider(height: 1),
                 ListTile(
-                  leading: const Icon(LucideIcons.repeat),
-                  title: const Text('Recurring Bills & Salary'),
-                  subtitle: const Text('Scheduled rent, bills & 1-tap pay'),
-                  trailing: const Icon(LucideIcons.chevronRight),
-                  onTap: () => context.push('/recurring'),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(LucideIcons.piggyBank),
-                  title: const Text('Savings Goals'),
-                  subtitle: const Text('Track target pots & milestones'),
-                  trailing: const Icon(LucideIcons.chevronRight),
-                  onTap: () => context.push('/goals'),
-                ),
-                const Divider(height: 1),
-                SwitchListTile.adaptive(
-                  secondary: const Icon(LucideIcons.sparkles),
-                  title: const Text('Weekly Mystery Audit'),
-                  subtitle: const Text('Show Sunday spending pattern insights'),
-                  value: settings?.weeklyDigestEnabled ?? true,
-                  onChanged: (v) => ref
-                      .read(ledgerDaoProvider)
-                      .updateSettings(weeklyDigestEnabled: v),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          Card(
-            child: Column(
-              children: [
-                ListTile(
-                  leading: const Icon(LucideIcons.layoutGrid),
-                  title: const Text('Categories'),
-                  subtitle: const Text('Customize Expense & Income categories'),
-                  trailing: const Icon(LucideIcons.chevronRight),
-                  onTap: () => context.push('/settings/categories'),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(LucideIcons.tag),
-                  title: const Text('Tags'),
-                  subtitle: const Text('Manage #tags for transactions'),
-                  trailing: const Icon(LucideIcons.chevronRight),
-                  onTap: () => context.push('/settings/tags'),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(LucideIcons.eyeOff),
-                  title: const Text('Hidden Wallets'),
-                  subtitle: Text('$hiddenCount hidden'),
-                  trailing: const Icon(LucideIcons.chevronRight),
-                  onTap: () => context.push('/settings/hidden-wallets'),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          Card(
-            child: Column(
-              children: [
-                ListTile(
-                  leading: const Icon(LucideIcons.cloudUpload),
-                  title: const Text('Backup, Restore & CSV Export'),
-                  subtitle: const Text('Local JSON snapshots & spreadsheets'),
-                  trailing: const Icon(LucideIcons.chevronRight),
-                  onTap: () => context.push('/settings/backup'),
-                ),
-                const Divider(height: 1),
-                SwitchListTile.adaptive(
-                  secondary: const Icon(LucideIcons.lock),
-                  title: const Text('App Lock (PIN / Biometric)'),
-                  subtitle: const Text('Require PIN or fingerprint on resume'),
-                  value: settings?.appLockEnabled ?? false,
-                  onChanged: (v) => _toggleAppLock(context, ref, v),
-                ),
-                if (settings?.appLockEnabled == true) ...[
-                  const Divider(height: 1),
-                  SwitchListTile.adaptive(
-                    secondary: const Icon(LucideIcons.fingerprintPattern),
-                    title: const Text('Use Fingerprint / Face Unlock'),
-                    value: settings?.biometricEnabled ?? false,
-                    onChanged: (v) => ref
-                        .read(ledgerDaoProvider)
-                        .updateSettings(biometricEnabled: v),
+                  leading: const Icon(LucideIcons.wrench),
+                  title: Text(str.recalculateBalances),
+                  subtitle: Text(
+                    str.isBn
+                        ? 'সম্পূর্ণ লেনদেন ইতিহাস থেকে সব ব্যালেন্স যাচাই করুন'
+                        : 'Verify wallet and person totals from full transaction history',
                   ),
-                ],
+                  onTap: () async {
+                    await ref.read(ledgerDaoProvider).recalculateAllBalances();
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            str.isBn
+                                ? 'সব ওয়ালেট ও মানুষের ব্যালেন্স যাচাই হয়েছে।'
+                                : 'All wallet and people balances verified.',
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                ),
               ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          Card(
-            child: ListTile(
-              leading: const Icon(LucideIcons.wrench),
-              title: const Text('Recalculate All Balances'),
-              subtitle: const Text(
-                'Verify wallet and person totals from full transaction history',
-              ),
-              onTap: () async {
-                await ref.read(ledgerDaoProvider).recalculateAllBalances();
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('All wallet and people balances verified.'),
-                    ),
-                  );
-                }
-              },
             ),
           ),
         ],

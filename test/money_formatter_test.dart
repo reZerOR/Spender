@@ -48,5 +48,13 @@ void main() {
       expect(MoneyFormatter.toEditableString(125050), '1250.5');
       expect(MoneyFormatter.toEditableString(125005), '1250.05');
     });
+
+    test('supports Bangla digits formatting and parsing', () {
+      expect(
+        MoneyFormatter.format(125050, symbol: '৳', banglaDigits: true),
+        '৳ ১,২৫০.৫০',
+      );
+      expect(MoneyFormatter.parseToMinorUnits('১২৫০.৫০'), 125050);
+    });
   });
 }

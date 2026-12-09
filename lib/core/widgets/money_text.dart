@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../database/app_database.dart';
 import '../providers/app_providers.dart';
@@ -15,6 +15,7 @@ class MoneyText extends ConsumerWidget {
     this.compact = false,
     this.color,
     this.maxLines = 1,
+    this.ignorePrivacy = false,
   });
 
   final int minorUnits;
@@ -23,20 +24,25 @@ class MoneyText extends ConsumerWidget {
   final bool compact;
   final Color? color;
   final int maxLines;
+  final bool ignorePrivacy;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsStreamProvider).value;
     final symbol = settings?.currencySymbol ?? '৳';
     final decimals = settings?.decimalDigits ?? 2;
+    final isMasked = !ignorePrivacy && (settings?.privacyMode ?? false);
 
-    final formatted = MoneyFormatter.format(
-      minorUnits,
-      symbol: symbol,
-      decimalDigits: decimals,
-      showPlusSign: showPlusSign,
-      compact: compact,
-    );
+    final formatted = isMasked
+        ? '$symbol •••••'
+        : MoneyFormatter.format(
+            minorUnits,
+            symbol: symbol,
+            decimalDigits: decimals,
+            showPlusSign: showPlusSign,
+            compact: compact,
+            banglaDigits: settings?.banglaDigits ?? false,
+          );
 
     return Text(
       formatted,
@@ -95,11 +101,28 @@ class EmptyStateCard extends StatelessWidget {
   }
 }
 
-String formatCurrencyRaw(int minorUnits, AppSetting? settings, {bool showPlus = false}) {
+String formatCurrencyRaw(
+  int minorUnits,
+  AppSetting? settings, {
+  bool showPlus = false,
+  bool ignorePrivacy = false,
+}) {
+  final symbol = settings?.currencySymbol ?? '৳';
+  if (!ignorePrivacy && (settings?.privacyMode ?? false)) {
+    return '$symbol •••••';
+  }
   return MoneyFormatter.format(
     minorUnits,
-    symbol: settings?.currencySymbol ?? '৳',
+    symbol: symbol,
     decimalDigits: settings?.decimalDigits ?? 2,
     showPlusSign: showPlus,
+    banglaDigits: settings?.banglaDigits ?? false,
   );
+}
+
+String formatLocalizedDigits(String text, AppSetting? settings) {
+  if (settings?.banglaDigits ?? false) {
+    return MoneyFormatter.toBanglaDigits(text);
+  }
+  return text;
 }

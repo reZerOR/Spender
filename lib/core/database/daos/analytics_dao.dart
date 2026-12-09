@@ -44,6 +44,83 @@ class CashflowBucket {
   final int expense;
 }
 
+class PayeeInsight {
+  const PayeeInsight({
+    required this.name,
+    required this.count,
+    required this.totalAmount,
+  });
+
+  final String name;
+  final int count;
+  final int totalAmount;
+}
+
+class CategoryDeltaInsight {
+  const CategoryDeltaInsight({
+    required this.category,
+    required this.currentAmount,
+    required this.previousAmount,
+  });
+
+  final Category category;
+  final int currentAmount;
+  final int previousAmount;
+
+  int get deltaAmount => currentAmount - previousAmount;
+  double? get percentChange => previousAmount <= 0
+      ? null
+      : ((currentAmount - previousAmount) / previousAmount) * 100;
+}
+
+class UnusualSpendAlert {
+  const UnusualSpendAlert({
+    required this.title,
+    required this.subtitle,
+    required this.amount,
+  });
+
+  final String title;
+  final String subtitle;
+  final int amount;
+}
+
+class MonthlyInsights {
+  const MonthlyInsights({
+    required this.currentExpense,
+    required this.previousExpense,
+    required this.currentIncome,
+    required this.previousIncome,
+    required this.avgDailySpend,
+    required this.projectedMonthExpense,
+    required this.elapsedDays,
+    required this.daysInMonth,
+    required this.topPayees,
+    required this.topCategoryChange,
+    required this.unusualAlerts,
+  });
+
+  final int currentExpense;
+  final int previousExpense;
+  final int currentIncome;
+  final int previousIncome;
+  final int avgDailySpend;
+  final int projectedMonthExpense;
+  final int elapsedDays;
+  final int daysInMonth;
+  final List<PayeeInsight> topPayees;
+  final CategoryDeltaInsight? topCategoryChange;
+  final List<UnusualSpendAlert> unusualAlerts;
+
+  double? get expenseChangePercent => previousExpense <= 0
+      ? null
+      : ((currentExpense - previousExpense) / previousExpense) * 100;
+
+  double? get incomeChangePercent => previousIncome <= 0
+      ? null
+      : ((currentIncome - previousIncome) / previousIncome) * 100;
+}
+
 class PeriodAnalytics {
   const PeriodAnalytics({
     required this.summary,
@@ -67,6 +144,7 @@ class AnalyticsDao extends DatabaseAccessor<AppDatabase>
     final query = select(transactions)
       ..where(
         (t) =>
+            t.deletedAt.isNull() &
             t.occurredAt.isBiggerOrEqualValue(start) &
             t.occurredAt.isSmallerOrEqualValue(end) &
             t.type.isIn([TxType.income.dbValue, TxType.expense.dbValue]),
@@ -95,7 +173,8 @@ class AnalyticsDao extends DatabaseAccessor<AppDatabase>
       leftOuterJoin(categories, categories.id.equalsExp(transactions.categoryId)),
     ])
       ..where(
-        transactions.occurredAt.isBiggerOrEqualValue(start) &
+        transactions.deletedAt.isNull() &
+            transactions.occurredAt.isBiggerOrEqualValue(start) &
             transactions.occurredAt.isSmallerOrEqualValue(end) &
             transactions.type.isIn([TxType.income.dbValue, TxType.expense.dbValue]),
       );
@@ -193,6 +272,192 @@ class AnalyticsDao extends DatabaseAccessor<AppDatabase>
         expenseBreakdown: buildList(expTotals, expCounts),
         incomeBreakdown: buildList(incTotals, incCounts),
         cashflowBuckets: buckets,
+      );
+    });
+  }
+
+  Stream<MonthlyInsights> watchMonthlyInsights(DateTime monthAnchor) {
+    final monthStart = DateTime(monthAnchor.year, monthAnchor.month, 1);
+    final monthEnd = DateTime(
+      monthAnchor.year,
+      monthAnchor.month + 1,
+      0,
+      23,
+      59,
+      59,
+    );
+    final lookbackStart = DateTime(monthAnchor.year, monthAnchor.month - 3, 1);
+    final prevMonthStart = DateTime(monthAnchor.year, monthAnchor.month - 1, 1);
+
+    final query = select(transactions).join([
+      leftOuterJoin(categories, categories.id.equalsExp(transactions.categoryId)),
+    ])
+      ..where(
+        transactions.deletedAt.isNull() &
+            transactions.occurredAt.isBiggerOrEqualValue(lookbackStart) &
+            transactions.occurredAt.isSmallerOrEqualValue(monthEnd) &
+            transactions.type.isIn([
+              TxType.income.dbValue,
+              TxType.expense.dbValue,
+            ]),
+      );
+
+    return query.watch().map((rows) {
+      var curExp = 0;
+      var prevExp = 0;
+      var curInc = 0;
+      var prevInc = 0;
+
+      final curCatExp = <int, int>{};
+      final prevCatExp = <int, int>{};
+      final histCatExp = <int, Map<String, int>>{};
+      final catMap = <int, Category>{};
+
+      final payeeStats = <String, ({String label, int count, int total})>{};
+      final curExpenseTxs = <({int amount, String label})>[];
+
+      for (final row in rows) {
+        final tx = row.readTable(transactions);
+        final cat = row.readTableOrNull(categories);
+        if (cat != null) catMap[cat.id] = cat;
+
+        final inCurrent = !tx.occurredAt.isBefore(monthStart);
+        final inPrevious =
+            !inCurrent && !tx.occurredAt.isBefore(prevMonthStart);
+
+        if (tx.type == TxType.income.dbValue) {
+          if (inCurrent) {
+            curInc += tx.amount;
+          } else if (inPrevious) {
+            prevInc += tx.amount;
+          }
+          continue;
+        }
+
+        if (inCurrent) {
+          curExp += tx.amount;
+          if (cat != null) {
+            curCatExp[cat.id] = (curCatExp[cat.id] ?? 0) + tx.amount;
+          }
+          final rawNote = (tx.note ?? '').trim();
+          final displayLabel = rawNote.isNotEmpty
+              ? rawNote
+              : (cat?.name ?? 'Expense');
+          final key = displayLabel.toLowerCase();
+          final existing = payeeStats[key];
+          payeeStats[key] = (
+            label: existing?.label ?? displayLabel,
+            count: (existing?.count ?? 0) + 1,
+            total: (existing?.total ?? 0) + tx.amount,
+          );
+          curExpenseTxs.add((amount: tx.amount, label: displayLabel));
+        } else {
+          if (inPrevious) {
+            prevExp += tx.amount;
+            if (cat != null) {
+              prevCatExp[cat.id] = (prevCatExp[cat.id] ?? 0) + tx.amount;
+            }
+          }
+          if (cat != null) {
+            final ym =
+                '${tx.occurredAt.year}-${tx.occurredAt.month.toString().padLeft(2, '0')}';
+            final bucket = histCatExp.putIfAbsent(cat.id, () => <String, int>{});
+            bucket[ym] = (bucket[ym] ?? 0) + tx.amount;
+          }
+        }
+      }
+
+      final now = DateTime.now();
+      final daysInMonth = DateTime(monthAnchor.year, monthAnchor.month + 1, 0).day;
+      final isCurrentMonth =
+          monthAnchor.year == now.year && monthAnchor.month == now.month;
+      final elapsedDays = isCurrentMonth
+          ? now.day.clamp(1, daysInMonth)
+          : daysInMonth;
+      final avgDaily = curExp ~/ elapsedDays;
+      final projected = isCurrentMonth
+          ? ((curExp / elapsedDays) * daysInMonth).round()
+          : curExp;
+
+      final topPayees = payeeStats.values
+          .map(
+            (v) => PayeeInsight(
+              name: v.label,
+              count: v.count,
+              totalAmount: v.total,
+            ),
+          )
+          .toList()
+        ..sort((a, b) {
+          final cmp = b.totalAmount.compareTo(a.totalAmount);
+          return cmp != 0 ? cmp : b.count.compareTo(a.count);
+        });
+
+      CategoryDeltaInsight? topDelta;
+      var maxAbsDelta = 0;
+      final catIds = {...curCatExp.keys, ...prevCatExp.keys};
+      for (final id in catIds) {
+        final cat = catMap[id];
+        if (cat == null) continue;
+        final cAmt = curCatExp[id] ?? 0;
+        final pAmt = prevCatExp[id] ?? 0;
+        final absDiff = (cAmt - pAmt).abs();
+        if (absDiff > maxAbsDelta && (cAmt > 0 || pAmt > 0)) {
+          maxAbsDelta = absDiff;
+          topDelta = CategoryDeltaInsight(
+            category: cat,
+            currentAmount: cAmt,
+            previousAmount: pAmt,
+          );
+        }
+      }
+
+      final alerts = <UnusualSpendAlert>[];
+      for (final entry in curCatExp.entries) {
+        final cat = catMap[entry.key];
+        final prevMonths = histCatExp[entry.key];
+        if (cat == null || prevMonths == null || prevMonths.isEmpty) continue;
+        final sumPrev = prevMonths.values.fold<int>(0, (s, v) => s + v);
+        final avgPrev = sumPrev / prevMonths.length;
+        if (avgPrev > 0 && entry.value >= avgPrev * 1.5) {
+          final pct = (((entry.value - avgPrev) / avgPrev) * 100).round();
+          alerts.add(
+            UnusualSpendAlert(
+              title: '${cat.name} +$pct%',
+              subtitle: 'Higher than your ${prevMonths.length}-mo average',
+              amount: entry.value,
+            ),
+          );
+        }
+      }
+      if (curExpenseTxs.length >= 3 && curExp > 0) {
+        final avgTx = curExp / curExpenseTxs.length;
+        curExpenseTxs.sort((a, b) => b.amount.compareTo(a.amount));
+        final biggest = curExpenseTxs.first;
+        if (biggest.amount >= avgTx * 2.5) {
+          alerts.add(
+            UnusualSpendAlert(
+              title: biggest.label,
+              subtitle:
+                  '${(biggest.amount / avgTx).toStringAsFixed(1)}× your average expense this month',
+              amount: biggest.amount,
+            ),
+          );
+        }
+      }
+
+      return MonthlyInsights(
+        currentExpense: curExp,
+        previousExpense: prevExp,
+        currentIncome: curInc,
+        previousIncome: prevInc,
+        avgDailySpend: avgDaily,
+        projectedMonthExpense: projected,
+        elapsedDays: elapsedDays,
+        daysInMonth: daysInMonth,
+        topPayees: topPayees.take(5).toList(),
+        topCategoryChange: topDelta,
+        unusualAlerts: alerts.take(3).toList(),
       );
     });
   }

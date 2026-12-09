@@ -4,6 +4,36 @@ import 'package:intl/intl.dart';
 class MoneyFormatter {
   const MoneyFormatter._();
 
+  static const _banglaDigits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+
+  /// Converts ASCII digits '0'..'9' in [input] to Bangla digits '০'..'৯'.
+  static String toBanglaDigits(String input) {
+    final buf = StringBuffer();
+    for (var i = 0; i < input.length; i++) {
+      final code = input.codeUnitAt(i);
+      if (code >= 48 && code <= 57) {
+        buf.write(_banglaDigits[code - 48]);
+      } else {
+        buf.writeCharCode(code);
+      }
+    }
+    return buf.toString();
+  }
+
+  /// Normalizes Bangla digits '০'..'৯' in [input] back to ASCII '0'..'9'.
+  static String normalizeDigits(String input) {
+    final buf = StringBuffer();
+    for (var i = 0; i < input.length; i++) {
+      final code = input.codeUnitAt(i);
+      if (code >= 0x09E6 && code <= 0x09EF) {
+        buf.writeCharCode(48 + (code - 0x09E6));
+      } else {
+        buf.writeCharCode(code);
+      }
+    }
+    return buf.toString();
+  }
+
   static int _factor(int decimalDigits) {
     var factor = 1;
     for (var i = 0; i < decimalDigits; i++) {
@@ -12,10 +42,13 @@ class MoneyFormatter {
     return factor;
   }
 
-  /// Parses user input such as "1250.50", "1,250.5", or "-40" into minor units.
+  /// Parses user input such as "1250.50", "1,250.5", "১২৫০", or "-40" into minor units.
   /// Returns null if invalid.
   static int? parseToMinorUnits(String raw, {int decimalDigits = 2}) {
-    final cleaned = raw.trim().replaceAll(',', '').replaceAll(' ', '');
+    final cleaned = normalizeDigits(raw)
+        .trim()
+        .replaceAll(',', '')
+        .replaceAll(' ', '');
     if (cleaned.isEmpty) return null;
 
     final negative = cleaned.startsWith('-');
@@ -56,6 +89,7 @@ class MoneyFormatter {
     int decimalDigits = 2,
     bool showPlusSign = false,
     bool compact = false,
+    bool banglaDigits = false,
   }) {
     final factor = _factor(decimalDigits);
     final isNeg = minorUnits < 0;
@@ -75,6 +109,10 @@ class MoneyFormatter {
       formattedNumber = NumberFormat(pattern).format(major);
     }
 
+    if (banglaDigits) {
+      formattedNumber = toBanglaDigits(formattedNumber);
+    }
+
     final sign = isNeg ? '-' : (showPlusSign && minorUnits > 0 ? '+' : '');
     return '$sign$symbol $formattedNumber';
   }
@@ -89,7 +127,10 @@ class MoneyFormatter {
     final frac = absVal % factor;
     final sign = isNeg ? '-' : '';
     if (frac == 0) return '$sign$whole';
-    final fracStr = frac.toString().padLeft(decimalDigits, '0').replaceAll(RegExp(r'0+$'), '');
+    final fracStr = frac
+        .toString()
+        .padLeft(decimalDigits, '0')
+        .replaceAll(RegExp(r'0+$'), '');
     return '$sign$whole.$fracStr';
   }
 }

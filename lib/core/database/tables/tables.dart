@@ -17,7 +17,15 @@ class AppSettings extends Table {
   IntColumn get budgetAlertPercent =>
       integer().withDefault(const Constant(80))();
   BoolColumn get weeklyDigestEnabled =>
-      boolean().withDefault(const Constant(true))();
+      boolean().withDefault(const Constant(false))();
+  BoolColumn get cashCheckInEnabled =>
+      boolean().withDefault(const Constant(false))();
+  BoolColumn get privacyMode =>
+      boolean().withDefault(const Constant(false))();
+  TextColumn get languageCode =>
+      text().withDefault(const Constant('en'))();
+  BoolColumn get banglaDigits =>
+      boolean().withDefault(const Constant(false))();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -77,6 +85,7 @@ class Transactions extends Table {
   DateTimeColumn get dueDate => dateTime().nullable()();
   TextColumn get note => text().nullable()();
   TextColumn get receiptPath => text().nullable()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
 }

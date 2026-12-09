@@ -9,6 +9,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/database/daos/analytics_dao.dart';
 import '../../../core/database/daos/ledger_dao.dart';
 import '../../../core/database/tables/enums.dart';
+import '../../../core/l10n/app_strings.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/money_formatter.dart';
@@ -19,10 +20,10 @@ import '../../engagement/v2_widgets.dart';
 import '../../transactions/quick_add_sheet.dart';
 import '../../transactions/widgets/transaction_tile.dart';
 
-/// Editorial hero leading with today's safe-to-spend pace (or today's spend
-/// when no monthly budget is set), followed by liquid cash, people IOU net,
-/// net worth, and month cashflow in one unified surface.
-class TodayPaceHeroCard extends StatelessWidget {
+/// Clean Safe-to-Spend hero card with a tap-to-expand summary strip for
+/// Wallets, People net, Net worth, and Month cashflow so the top view stays
+/// calm and uncluttered.
+class TodayPaceHeroCard extends StatefulWidget {
   const TodayPaceHeroCard({
     super.key,
     required this.now,
@@ -37,6 +38,7 @@ class TodayPaceHeroCard extends StatelessWidget {
     required this.netWorth,
     required this.monthSummary,
     required this.settings,
+    required this.str,
   });
 
   final DateTime now;
@@ -51,31 +53,56 @@ class TodayPaceHeroCard extends StatelessWidget {
   final int netWorth;
   final PeriodSummary monthSummary;
   final AppSetting? settings;
+  final AppStrings str;
+
+  @override
+  State<TodayPaceHeroCard> createState() => _TodayPaceHeroCardState();
+}
+
+class _TodayPaceHeroCardState extends State<TodayPaceHeroCard> {
+  bool _expanded = false;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.moneyColors;
     final primary = Theme.of(context).colorScheme.primary;
     final onSurface = Theme.of(context).colorScheme.onSurface;
-    final hasBudget = budgetCap > 0;
-    final isOverMonth = hasBudget && monthSummary.totalExpense > budgetCap;
+    final settings = widget.settings;
+    final str = widget.str;
+    final hasBudget = widget.budgetCap > 0;
+    final isOverMonth =
+        hasBudget && widget.monthSummary.totalExpense > widget.budgetCap;
     final isOverToday =
-        hasBudget && !isOverMonth && todayExpense > safeToSpendToday;
+        hasBudget && !isOverMonth && widget.todayExpense > widget.safeToSpendToday;
 
     final heroColor = isOverMonth
         ? colors.expense
         : (isOverToday ? colors.warning : onSurface);
     final monthRatio = hasBudget
-        ? (monthSummary.totalExpense / budgetCap).clamp(0.0, 1.0)
+        ? (widget.monthSummary.totalExpense / widget.budgetCap).clamp(0.0, 1.0)
         : 0.0;
     final barColor = isOverMonth
         ? colors.expense
         : (monthRatio >= 0.85 ? colors.warning : primary);
 
-    final peopleNet = totalToGet - totalToGive;
-    final hasBothPeopleSides = totalToGet > 0 && totalToGive > 0;
+    final peopleNet = widget.totalToGet - widget.totalToGive;
+    final hasBothPeopleSides = widget.totalToGet > 0 && widget.totalToGive > 0;
+    final isPrivacy = settings?.privacyMode ?? false;
     final symbol = settings?.currencySymbol ?? '৳';
     final decimals = settings?.decimalDigits ?? 2;
+    final banglaDigits = settings?.banglaDigits ?? false;
+
+    final pillText = hasBudget
+        ? formatLocalizedDigits(
+            str.isBn
+                ? '${widget.remainingDays} দিন বাকি'
+                : '${widget.remainingDays} d left in ${DateFormat('MMM').format(widget.now)}',
+            settings,
+          )
+        : formatLocalizedDigits(
+            DateFormat('MMM yyyy').format(widget.now),
+            settings,
+          );
 
     return LiquidGlassCard(
       borderRadius: 20,
@@ -95,7 +122,7 @@ class TodayPaceHeroCard extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        hasBudget ? 'Safe to spend today' : 'Spent today',
+                        hasBudget ? str.safeToSpendToday : str.spentToday,
                         style: Theme.of(context).textTheme.labelLarge?.copyWith(
                           color: colors.mutedText,
                           fontWeight: FontWeight.w600,
@@ -112,9 +139,7 @@ class TodayPaceHeroCard extends StatelessWidget {
                           border: Border.all(color: colors.hairline),
                         ),
                         child: Text(
-                          hasBudget
-                              ? '$remainingDays d left in ${DateFormat('MMM').format(now)}'
-                              : DateFormat('MMM yyyy').format(now),
+                          pillText,
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
@@ -126,7 +151,7 @@ class TodayPaceHeroCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   MoneyText(
-                    hasBudget ? safeToSpendToday : todayExpense,
+                    hasBudget ? widget.safeToSpendToday : widget.todayExpense,
                     color: heroColor,
                     style: Theme.of(context).textTheme.displaySmall?.copyWith(
                       fontSize: 34,
@@ -152,9 +177,9 @@ class TodayPaceHeroCard extends StatelessWidget {
                       children: [
                         Flexible(
                           child: Text(
-                            todayExpense == 0
-                                ? 'Clean slate today'
-                                : 'Today · ${formatCurrencyRaw(todayExpense, settings)}',
+                            widget.todayExpense == 0
+                                ? str.cleanSlateToday
+                                : '${str.today} · ${formatCurrencyRaw(widget.todayExpense, settings)}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -167,8 +192,12 @@ class TodayPaceHeroCard extends StatelessWidget {
                         const SizedBox(width: 8),
                         Text(
                           isOverMonth
-                              ? 'Over by ${formatCurrencyRaw(monthSummary.totalExpense - budgetCap, settings)}'
-                              : '${formatCurrencyRaw(remainingBudget, settings)} left',
+                              ? (str.isBn
+                                    ? 'বেশি ${formatCurrencyRaw(widget.monthSummary.totalExpense - widget.budgetCap, settings)}'
+                                    : 'Over by ${formatCurrencyRaw(widget.monthSummary.totalExpense - widget.budgetCap, settings)}')
+                              : (str.isBn
+                                    ? 'বাকি ${formatCurrencyRaw(widget.remainingBudget, settings)}'
+                                    : '${formatCurrencyRaw(widget.remainingBudget, settings)} left'),
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w600,
@@ -184,9 +213,9 @@ class TodayPaceHeroCard extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          todayExpense == 0
-                              ? 'Clean slate today · nothing spent'
-                              : 'Logged so far today',
+                          widget.todayExpense == 0
+                              ? str.cleanSlateToday
+                              : str.loggedToday,
                           style: TextStyle(
                             fontSize: 12.5,
                             color: colors.mutedText,
@@ -194,7 +223,7 @@ class TodayPaceHeroCard extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          'Set daily pace →',
+                          str.setDailyPace,
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
@@ -208,84 +237,17 @@ class TodayPaceHeroCard extends StatelessWidget {
             ),
           ),
           Divider(height: 1, color: colors.hairline),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-            child: IntrinsicHeight(
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _PositionCell(
-                      label: 'Wallets',
-                      onTap: () => context.go('/wallets'),
-                      child: MoneyText(
-                        totalWallets,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ),
-                  VerticalDivider(width: 1, color: colors.hairline),
-                  Expanded(
-                    child: _PositionCell(
-                      label: 'People net',
-                      onTap: () => context.go('/people'),
-                      subLabel: hasBothPeopleSides
-                          ? '+${MoneyFormatter.format(totalToGet, symbol: symbol, decimalDigits: decimals, compact: true)} / -${MoneyFormatter.format(totalToGive, symbol: symbol, decimalDigits: decimals, compact: true)}'
-                          : null,
-                      child: totalToGet == 0 && totalToGive == 0
-                          ? Text(
-                              'Settled',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: colors.mutedText,
-                              ),
-                            )
-                          : MoneyText(
-                              peopleNet,
-                              showPlusSign: true,
-                              color: peopleNet >= 0
-                                  ? colors.income
-                                  : colors.expense,
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                    ),
-                  ),
-                  VerticalDivider(width: 1, color: colors.hairline),
-                  Expanded(
-                    child: _PositionCell(
-                      label: 'Net worth',
-                      onTap: () => context.push('/analytics'),
-                      child: MoneyText(
-                        netWorth,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          Divider(height: 1, color: colors.hairline),
           InkWell(
-            borderRadius: const BorderRadius.vertical(
-              bottom: Radius.circular(20),
-            ),
-            onTap: () => context.push('/analytics'),
+            borderRadius: _expanded
+                ? BorderRadius.zero
+                : const BorderRadius.vertical(bottom: Radius.circular(20)),
+            onTap: () => setState(() => _expanded = !_expanded),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
               child: Row(
                 children: [
                   Text(
-                    '${DateFormat('MMMM').format(now)} flow',
+                    _expanded ? str.hideBalances : str.showBalances,
                     style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
@@ -293,39 +255,168 @@ class TodayPaceHeroCard extends StatelessWidget {
                     ),
                   ),
                   const Spacer(),
-                  MoneyText(
-                    monthSummary.totalIncome,
-                    showPlusSign: true,
-                    color: colors.income,
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
+                  if (!_expanded) ...[
+                    MoneyText(
+                      widget.totalWallets,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: onSurface,
+                      ),
                     ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: Text(
-                      '·',
-                      style: TextStyle(color: colors.mutedText),
-                    ),
-                  ),
-                  MoneyText(
-                    -monthSummary.totalExpense,
-                    color: colors.expense,
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(width: 4),
+                    const SizedBox(width: 4),
+                  ],
                   Icon(
-                    LucideIcons.chevronRight,
-                    size: 15,
+                    _expanded
+                        ? LucideIcons.chevronUp
+                        : LucideIcons.chevronDown,
+                    size: 16,
                     color: colors.mutedText,
                   ),
                 ],
               ),
             ),
+          ),
+          AnimatedCrossFade(
+            firstChild: const SizedBox.shrink(),
+            secondChild: Column(
+              children: [
+                Divider(height: 1, color: colors.hairline),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 12,
+                  ),
+                  child: IntrinsicHeight(
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: _PositionCell(
+                            label: str.wallets,
+                            onTap: () => context.go('/wallets'),
+                            child: MoneyText(
+                              widget.totalWallets,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                        VerticalDivider(width: 1, color: colors.hairline),
+                        Expanded(
+                          child: _PositionCell(
+                            label: str.peopleNet,
+                            onTap: () => context.go('/people'),
+                            subLabel: !isPrivacy && hasBothPeopleSides
+                                ? '+${MoneyFormatter.format(widget.totalToGet, symbol: symbol, decimalDigits: decimals, compact: true, banglaDigits: banglaDigits)} / -${MoneyFormatter.format(widget.totalToGive, symbol: symbol, decimalDigits: decimals, compact: true, banglaDigits: banglaDigits)}'
+                                : null,
+                            child: widget.totalToGet == 0 &&
+                                    widget.totalToGive == 0
+                                ? Text(
+                                    str.settled,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                      color: colors.mutedText,
+                                    ),
+                                  )
+                                : MoneyText(
+                                    peopleNet,
+                                    showPlusSign: true,
+                                    color: peopleNet >= 0
+                                        ? colors.income
+                                        : colors.expense,
+                                    style: const TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                          ),
+                        ),
+                        VerticalDivider(width: 1, color: colors.hairline),
+                        Expanded(
+                          child: _PositionCell(
+                            label: str.netWorth,
+                            onTap: () => context.push('/analytics'),
+                            child: MoneyText(
+                              widget.netWorth,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Divider(height: 1, color: colors.hairline),
+                InkWell(
+                  borderRadius: const BorderRadius.vertical(
+                    bottom: Radius.circular(20),
+                  ),
+                  onTap: () => context.push('/analytics'),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 11,
+                    ),
+                    child: Row(
+                      children: [
+                        Text(
+                          str.isBn
+                              ? '${DateFormat('MMMM').format(widget.now)} প্রবাহ'
+                              : '${DateFormat('MMMM').format(widget.now)} flow',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: colors.mutedText,
+                          ),
+                        ),
+                        const Spacer(),
+                        MoneyText(
+                          widget.monthSummary.totalIncome,
+                          showPlusSign: true,
+                          color: colors.income,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          child: Text(
+                            '·',
+                            style: TextStyle(color: colors.mutedText),
+                          ),
+                        ),
+                        MoneyText(
+                          -widget.monthSummary.totalExpense,
+                          color: colors.expense,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Icon(
+                          LucideIcons.chevronRight,
+                          size: 15,
+                          color: colors.mutedText,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            crossFadeState: _expanded
+                ? CrossFadeState.showSecond
+                : CrossFadeState.showFirst,
+            duration: const Duration(milliseconds: 220),
+            sizeCurve: Curves.easeOutCubic,
           ),
         ],
       ),
@@ -384,8 +475,8 @@ class _PositionCell extends StatelessWidget {
   }
 }
 
-/// Consolidates due bills, overdue/upcoming people IOUs, 7-day cash reality
-/// checks, and weekly audit notes into a single calm hairline ledger card.
+/// Consolidates due bills, overdue/upcoming people IOUs, plus opt-in cash
+/// reality checks and weekly audit notes into one calm hairline ledger card.
 class NeedsAttentionLedger extends ConsumerWidget {
   const NeedsAttentionLedger({
     super.key,
@@ -394,6 +485,7 @@ class NeedsAttentionLedger extends ConsumerWidget {
     required this.wallets,
     required this.today,
     required this.settings,
+    required this.str,
   });
 
   final List<RecurringWithDetails> dueRecurring;
@@ -401,6 +493,7 @@ class NeedsAttentionLedger extends ConsumerWidget {
   final List<Wallet> wallets;
   final DateTime today;
   final AppSetting? settings;
+  final AppStrings str;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -412,6 +505,7 @@ class NeedsAttentionLedger extends ConsumerWidget {
         .where((w) => WalletType.fromDb(w.type) == WalletType.cash)
         .firstOrNull;
     final showCashCheck =
+        settings?.cashCheckInEnabled == true &&
         cashWallet != null &&
         prefs != null &&
         DateTime.now()
@@ -423,16 +517,16 @@ class NeedsAttentionLedger extends ConsumerWidget {
     final weekKey =
         '${now.year}-W${DateFormat('D').format(now).padLeft(3, '0').substring(0, 2)}';
     final showWeeklyAudit =
-        settings?.weeklyDigestEnabled != false &&
+        settings?.weeklyDigestEnabled == true &&
         snapshot.mysteryAuditTitle != null &&
         snapshot.mysteryAuditDetail != null &&
         prefs?.dismissedAuditWeek != weekKey;
 
     final rows = <Widget>[
       for (final item in dueRecurring.take(2))
-        _DueBillRow(item: item, colors: colors),
+        _DueBillRow(item: item, colors: colors, str: str),
       for (final person in dueSoonPeople.take(3))
-        _DuePersonRow(person: person, today: today, colors: colors),
+        _DuePersonRow(person: person, today: today, colors: colors, str: str),
       if (showCashCheck)
         _CashRealityRow(
           cashWallet: cashWallet,
@@ -457,7 +551,7 @@ class NeedsAttentionLedger extends ConsumerWidget {
         Row(
           children: [
             Text(
-              'Needs attention',
+              str.needsAttention,
               style: Theme.of(
                 context,
               ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
@@ -470,7 +564,7 @@ class NeedsAttentionLedger extends ConsumerWidget {
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
-                '${rows.length}',
+                formatLocalizedDigits('${rows.length}', settings),
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
@@ -499,10 +593,15 @@ class NeedsAttentionLedger extends ConsumerWidget {
 }
 
 class _DueBillRow extends ConsumerWidget {
-  const _DueBillRow({required this.item, required this.colors});
+  const _DueBillRow({
+    required this.item,
+    required this.colors,
+    required this.str,
+  });
 
   final RecurringWithDetails item;
   final SemanticMoneyColors colors;
+  final AppStrings str;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -524,7 +623,7 @@ class _DueBillRow extends ConsumerWidget {
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 Text(
-                  'Bill due ${DateFormat('dd MMM').format(r.nextDueDate)}${item.wallet != null ? ' • ${item.wallet!.name}' : ''}',
+                  '${str.isBn ? 'বকেয়া' : 'Bill due'} ${DateFormat('dd MMM').format(r.nextDueDate)}${item.wallet != null ? ' • ${item.wallet!.name}' : ''}',
                   style: TextStyle(fontSize: 12, color: colors.mutedText),
                 ),
               ],
@@ -539,7 +638,7 @@ class _DueBillRow extends ConsumerWidget {
               minimumSize: const Size(0, 32),
             ),
             onPressed: () => ref.read(ledgerDaoProvider).payRecurringRule(r.id),
-            child: const Text('Pay'),
+            child: Text(str.isBn ? 'পরিশোধ' : 'Pay'),
           ),
         ],
       ),
@@ -552,11 +651,13 @@ class _DuePersonRow extends StatelessWidget {
     required this.person,
     required this.today,
     required this.colors,
+    required this.str,
   });
 
   final Person person;
   final DateTime today;
   final SemanticMoneyColors colors;
+  final AppStrings str;
 
   @override
   Widget build(BuildContext context) {
@@ -567,8 +668,10 @@ class _DuePersonRow extends StatelessWidget {
     );
     final diff = d.difference(today).inDays;
     final dueText = diff < 0
-        ? 'Overdue by ${-diff}d'
-        : (diff == 0 ? 'Due today' : 'Due in ${diff}d');
+        ? (str.isBn ? '${-diff} দিন পার' : 'Overdue by ${-diff}d')
+        : (diff == 0
+              ? (str.isBn ? 'আজই তারিখ' : 'Due today')
+              : (str.isBn ? '$diff দিন পর' : 'Due in ${diff}d'));
     final isGet = person.netBalance > 0;
 
     return InkWell(
@@ -594,7 +697,7 @@ class _DuePersonRow extends StatelessWidget {
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                   Text(
-                    '${isGet ? "You'll get" : 'You owe'} • $dueText',
+                    '${isGet ? (str.isBn ? 'পাবেন' : "You'll get") : (str.isBn ? 'দিবেন' : 'You owe')} • $dueText',
                     style: TextStyle(fontSize: 12, color: colors.mutedText),
                   ),
                 ],
@@ -728,11 +831,15 @@ class WalletsAndPlanningSection extends StatelessWidget {
     required this.wallets,
     required this.goals,
     required this.dueRecurringCount,
+    required this.str,
+    required this.settings,
   });
 
   final List<Wallet> wallets;
   final List<SavingsGoal> goals;
   final int dueRecurringCount;
+  final AppStrings str;
+  final AppSetting? settings;
 
   @override
   Widget build(BuildContext context) {
@@ -746,14 +853,14 @@ class WalletsAndPlanningSection extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              'Wallets',
+              str.wallets,
               style: Theme.of(
                 context,
               ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
             ),
             TextButton(
               onPressed: () => context.go('/wallets'),
-              child: const Text('See all'),
+              child: Text(str.seeAll),
             ),
           ],
         ),
@@ -763,10 +870,10 @@ class WalletsAndPlanningSection extends StatelessWidget {
             child: ListTile(
               dense: true,
               leading: Icon(LucideIcons.wallet, color: colors.mutedText),
-              title: const Text('No wallets yet'),
+              title: Text(str.isBn ? 'কোনো ওয়ালেট নেই' : 'No wallets yet'),
               trailing: TextButton(
                 onPressed: () => context.go('/wallets'),
-                child: const Text('Add wallet'),
+                child: Text(str.addWallet),
               ),
             ),
           )
@@ -843,8 +950,13 @@ class WalletsAndPlanningSection extends StatelessWidget {
               child: _PlanningPill(
                 icon: LucideIcons.piggyBank,
                 iconColor: colors.income,
-                title: 'Goals',
-                subtitle: goals.isEmpty ? 'Add goal' : '$activeGoals active',
+                title: str.goals,
+                subtitle: goals.isEmpty
+                    ? str.addGoal
+                    : formatLocalizedDigits(
+                        str.isBn ? '$activeGoalsটি চালু' : '$activeGoals active',
+                        settings,
+                      ),
                 onTap: () => context.push('/goals'),
               ),
             ),
@@ -855,10 +967,15 @@ class WalletsAndPlanningSection extends StatelessWidget {
                 iconColor: dueRecurringCount > 0
                     ? colors.warning
                     : colors.transfer,
-                title: 'Recurring',
+                title: str.recurring,
                 subtitle: dueRecurringCount > 0
-                    ? '$dueRecurringCount due'
-                    : 'All clear',
+                    ? formatLocalizedDigits(
+                        str.isBn
+                            ? '$dueRecurringCountটি বকেয়া'
+                            : '$dueRecurringCount due',
+                        settings,
+                      )
+                    : str.allClear,
                 highlightSubtitle: dueRecurringCount > 0,
                 onTap: () => context.push('/recurring'),
               ),
@@ -951,18 +1068,22 @@ class GroupedRecentActivity extends StatelessWidget {
     required this.recentTxs,
     required this.today,
     required this.hasDuePeople,
+    required this.str,
+    required this.settings,
   });
 
   final List<TxWithDetails> recentTxs;
   final DateTime today;
   final bool hasDuePeople;
+  final AppStrings str;
+  final AppSetting? settings;
 
   String _dayLabel(DateTime occurredAt) {
     final d = DateTime(occurredAt.year, occurredAt.month, occurredAt.day);
     final diff = today.difference(d).inDays;
-    if (diff == 0) return 'Today';
-    if (diff == 1) return 'Yesterday';
-    return DateFormat('EEE, MMM d').format(d);
+    if (diff == 0) return str.today;
+    if (diff == 1) return str.yesterday;
+    return formatLocalizedDigits(DateFormat('EEE, MMM d').format(d), settings);
   }
 
   @override
@@ -983,26 +1104,25 @@ class GroupedRecentActivity extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              'Recent activity',
+              str.recentActivity,
               style: Theme.of(
                 context,
               ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
             ),
             TextButton(
               onPressed: () => context.go('/transactions'),
-              child: const Text('See all'),
+              child: Text(str.seeAll),
             ),
           ],
         ),
         if (recentTxs.isEmpty)
           EmptyStateCard(
             icon: LucideIcons.circlePlus,
-            title: 'Your ledger is open',
-            subtitle:
-                'Log your first spend or income in 3 seconds to see today\'s pace.',
+            title: str.emptyLedgerTitle,
+            subtitle: str.emptyLedgerSubtitle,
             action: FilledButton(
               onPressed: () => showQuickAddSheet(context),
-              child: const Text('Log First Entry'),
+              child: Text(str.logFirstEntry),
             ),
           )
         else ...[
@@ -1034,12 +1154,9 @@ class GroupedRecentActivity extends StatelessWidget {
                     tIdx < grouped[sortedDays[dIdx]]!.length;
                     tIdx++
                   ) ...[
-                    TransactionTile(
+                    SwipeableTransactionTile(
                       item: grouped[sortedDays[dIdx]]![tIdx],
-                      onTap: () => showQuickAddSheet(
-                        context,
-                        existingTx: grouped[sortedDays[dIdx]]![tIdx],
-                      ),
+                      keyPrefix: 'home',
                     ),
                     if (tIdx < grouped[sortedDays[dIdx]]!.length - 1 ||
                         dIdx < sortedDays.length - 1)

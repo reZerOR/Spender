@@ -149,13 +149,13 @@ class WalletDetailScreen extends ConsumerWidget {
                       if (wallet.isHidden)
                         const AppPickerOption(
                           value: 'unhide',
-                          label: 'Restore to Active List',
-                          icon: LucideIcons.eye,
+                          label: 'Unarchive Wallet',
+                          icon: LucideIcons.archiveRestore,
                         ),
                       AppPickerOption(
                         value: 'delete',
-                        label: 'Delete / Hide Wallet',
-                        icon: LucideIcons.trash2,
+                        label: 'Archive or Delete Wallet',
+                        icon: LucideIcons.archive,
                         accentColor: colors.expense,
                       ),
                     ],
@@ -280,12 +280,9 @@ class WalletDetailScreen extends ConsumerWidget {
                     child: Column(
                       children: [
                         for (var i = 0; i < items.length; i++) ...[
-                          TransactionTile(
+                          SwipeableTransactionTile(
                             item: items[i],
-                            onTap: () => showQuickAddSheet(
-                              context,
-                              existingTx: items[i],
-                            ),
+                            keyPrefix: 'wallet',
                           ),
                           if (i < items.length - 1) const Divider(height: 1),
                         ],

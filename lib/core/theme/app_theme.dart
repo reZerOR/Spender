@@ -445,10 +445,20 @@ class AppTheme {
       outlineVariant: outline,
     );
 
+    const noSplashStyle = ButtonStyle(
+      splashFactory: NoSplash.splashFactory,
+      overlayColor: WidgetStatePropertyAll(Colors.transparent),
+    );
+
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
       scaffoldBackgroundColor: scaffoldBg,
+      splashFactory: NoSplash.splashFactory,
+      splashColor: Colors.transparent,
+      highlightColor: Colors.transparent,
+      hoverColor: Colors.transparent,
+      focusColor: Colors.transparent,
       extensions: [semantic],
       appBarTheme: AppBarTheme(
         backgroundColor: semantic.isGlass ? Colors.transparent : scaffoldBg,
@@ -490,6 +500,8 @@ class AppTheme {
         style: FilledButton.styleFrom(
           backgroundColor: primary,
           foregroundColor: AppColors.onPrimary,
+          overlayColor: Colors.transparent,
+          splashFactory: NoSplash.splashFactory,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10),
           ),
@@ -500,6 +512,8 @@ class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: onSurface,
+          overlayColor: Colors.transparent,
+          splashFactory: NoSplash.splashFactory,
           side: BorderSide(color: outline),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10),
@@ -507,6 +521,10 @@ class AppTheme {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         ),
       ),
+      textButtonTheme: const TextButtonThemeData(style: noSplashStyle),
+      elevatedButtonTheme: const ElevatedButtonThemeData(style: noSplashStyle),
+      iconButtonTheme: const IconButtonThemeData(style: noSplashStyle),
+      menuButtonTheme: const MenuButtonThemeData(style: noSplashStyle),
       chipTheme: ChipThemeData(
         backgroundColor: elevatedBg,
         selectedColor: primary.withValues(alpha: isLight ? 0.16 : 0.25),

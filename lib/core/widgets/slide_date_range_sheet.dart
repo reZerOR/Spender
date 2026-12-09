@@ -367,6 +367,9 @@ class _SlideDateRangeSheetState extends State<_SlideDateRangeSheet> {
           LayoutBuilder(
             builder: (context, constraints) {
               const cellHeight = 42.0;
+              final cellWidth = constraints.maxWidth / 7;
+              final circleInset =
+                  ((cellWidth - 34) / 2).clamp(0.0, cellWidth);
               final gridSize = Size(
                 constraints.maxWidth,
                 rowCount * cellHeight,
@@ -404,24 +407,15 @@ class _SlideDateRangeSheetState extends State<_SlideDateRangeSheet> {
                   child: Column(
                     children: [
                       for (var r = 0; r < rowCount; r++)
-                        SizedBox(
-                          height: cellHeight,
-                          child: Row(
-                            children: [
-                              for (var c = 0; c < 7; c++)
-                                Expanded(
-                                  child: _CalendarDayCell(
-                                    day: cells[r * 7 + c],
-                                    start: _start,
-                                    end: _end,
-                                    today: now,
-                                    primary: primary,
-                                    mutedText: colors.mutedText,
-                                    onSurface: theme.colorScheme.onSurface,
-                                  ),
-                                ),
-                            ],
-                          ),
+                        _buildCalendarRow(
+                          rowDays: cells.sublist(r * 7, (r + 1) * 7),
+                          cellHeight: cellHeight,
+                          cellWidth: cellWidth,
+                          circleInset: circleInset,
+                          today: now,
+                          primary: primary,
+                          mutedText: colors.mutedText,
+                          onSurface: theme.colorScheme.onSurface,
                         ),
                     ],
                   ),
@@ -489,6 +483,76 @@ class _SlideDateRangeSheetState extends State<_SlideDateRangeSheet> {
         border: Border(top: BorderSide(color: colors.hairline)),
       ),
       child: body,
+    );
+  }
+
+  Widget _buildCalendarRow({
+    required List<DateTime?> rowDays,
+    required double cellHeight,
+    required double cellWidth,
+    required double circleInset,
+    required DateTime today,
+    required Color primary,
+    required Color mutedText,
+    required Color onSurface,
+  }) {
+    int? firstInRange;
+    int? lastInRange;
+    if (_start != _end) {
+      for (var c = 0; c < 7; c++) {
+        final d = rowDays[c];
+        if (d != null && !d.isBefore(_start) && !d.isAfter(_end)) {
+          firstInRange ??= c;
+          lastInRange = c;
+        }
+      }
+    }
+
+    final showBand =
+        firstInRange != null &&
+        lastInRange != null &&
+        (firstInRange < lastInRange ||
+            (rowDays[firstInRange] != _start && rowDays[lastInRange] != _end));
+
+    return SizedBox(
+      height: cellHeight,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          if (showBand)
+            Positioned(
+              top: 4,
+              bottom: 4,
+              left: firstInRange * cellWidth + circleInset,
+              width:
+                  ((lastInRange - firstInRange + 1) * cellWidth -
+                          2 * circleInset)
+                      .clamp(0.0, 7 * cellWidth),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: primary.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(17),
+                ),
+              ),
+            ),
+          Row(
+            children: [
+              for (var c = 0; c < 7; c++)
+                Expanded(
+                  child: _CalendarDayCell(
+                    day: rowDays[c],
+                    start: _start,
+                    end: _end,
+                    today: today,
+                    primary: primary,
+                    mutedText: mutedText,
+                    onSurface: onSurface,
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -604,59 +668,34 @@ class _CalendarDayCell extends StatelessWidget {
     final inRange = !d.isBefore(start) && !d.isAfter(end);
     final isToday = d == today;
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final circleInset =
-            ((constraints.maxWidth - 34) / 2).clamp(0.0, constraints.maxWidth);
-        return Stack(
-          alignment: Alignment.center,
-          children: [
-            if (inRange && start != end)
-              Positioned(
-                top: 4,
-                bottom: 4,
-                left: isStart ? circleInset : 2,
-                right: isEnd ? circleInset : 2,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: primary.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.horizontal(
-                      left: Radius.circular(isStart ? 17 : 10),
-                      right: Radius.circular(isEnd ? 17 : 10),
-                    ),
-                  ),
-                ),
-              ),
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: isSelectedEdge ? primary : Colors.transparent,
-                border: isToday && !isSelectedEdge
-                    ? Border.all(
-                        color: primary.withValues(alpha: 0.65),
-                        width: 1.2,
-                      )
-                    : null,
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                '${d.day}',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: isSelectedEdge || isToday
-                      ? FontWeight.w700
-                      : FontWeight.w500,
-                  color: isSelectedEdge
-                      ? Colors.white
-                      : (inRange ? onSurface : onSurface.withValues(alpha: 0.85)),
-                ),
-              ),
-            ),
-          ],
-        );
-      },
+    return Center(
+      child: Container(
+        width: 34,
+        height: 34,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: isSelectedEdge ? primary : Colors.transparent,
+          border: isToday && !isSelectedEdge
+              ? Border.all(
+                  color: primary.withValues(alpha: 0.65),
+                  width: 1.2,
+                )
+              : null,
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          '${d.day}',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: isSelectedEdge || isToday
+                ? FontWeight.w700
+                : FontWeight.w500,
+            color: isSelectedEdge
+                ? Colors.white
+                : (inRange ? onSurface : onSurface.withValues(alpha: 0.85)),
+          ),
+        ),
+      ),
     );
   }
 }

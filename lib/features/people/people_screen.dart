@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/database/app_database.dart';
 import '../../core/database/tables/enums.dart';
+import '../../core/l10n/app_strings.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/money_text.dart';
@@ -180,11 +181,12 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
   @override
   Widget build(BuildContext context) {
     final peopleAsync = ref.watch(peopleStreamProvider);
+    final str = ref.watch(appStringsProvider);
     final colors = context.moneyColors;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('People'),
+        title: Text(str.people),
         actions: [
           IconButton(
             icon: const Icon(LucideIcons.arrowUpDown),

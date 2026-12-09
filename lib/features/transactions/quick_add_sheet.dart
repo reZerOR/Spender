@@ -9,6 +9,7 @@ import '../../../core/constants/icon_catalog.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/database/daos/ledger_dao.dart';
 import '../../../core/database/tables/enums.dart';
+import '../../../core/l10n/app_strings.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/services/notification_service.dart';
 import '../../../core/services/receipt_storage_native.dart'
@@ -22,6 +23,30 @@ import '../engagement/v2_widgets.dart';
 
 enum QuickAddMode { expense, income, transfer, people }
 
+void showMovedToTrashSnackBar(
+  ScaffoldMessengerState? messenger, {
+  required LedgerDao ledger,
+  required AppStrings str,
+  required int txId,
+  Future<void>? pendingDelete,
+}) {
+  if (messenger == null) return;
+  messenger.hideCurrentSnackBar();
+  messenger.showSnackBar(
+    SnackBar(
+      duration: const Duration(seconds: 6),
+      content: Text(str.movedToTrash),
+      action: SnackBarAction(
+        label: str.undo,
+        onPressed: () async {
+          if (pendingDelete != null) await pendingDelete;
+          await ledger.restoreTransaction(txId);
+        },
+      ),
+    ),
+  );
+}
+
 Future<bool?> showQuickAddSheet(
   BuildContext context, {
   QuickAddMode initialMode = QuickAddMode.expense,
@@ -31,8 +56,11 @@ Future<bool?> showQuickAddSheet(
   int? initialAmountMinor,
   String? initialNote,
   TxWithDetails? existingTx,
+  TxWithDetails? duplicateFrom,
 }) async {
   V2RewardInsight? rewardToShow;
+  int? deletedTxId;
+  final container = ProviderScope.containerOf(context);
   final result = await showModalBottomSheet<bool>(
     context: context,
     useRootNavigator: true,
@@ -46,10 +74,19 @@ Future<bool?> showQuickAddSheet(
       initialAmountMinor: initialAmountMinor,
       initialNote: initialNote,
       existingTx: existingTx,
+      duplicateFrom: duplicateFrom,
       onV2Reward: (r) => rewardToShow = r,
+      onDeleted: (id) => deletedTxId = id,
     ),
   );
-  if (result == true && rewardToShow != null && context.mounted) {
+  if (result == true && deletedTxId != null && context.mounted) {
+    showMovedToTrashSnackBar(
+      ScaffoldMessenger.maybeOf(context),
+      ledger: container.read(ledgerDaoProvider),
+      str: container.read(appStringsProvider),
+      txId: deletedTxId!,
+    );
+  } else if (result == true && rewardToShow != null && context.mounted) {
     showV2RewardBanner(
       context,
       rewardToShow!,
@@ -69,7 +106,9 @@ class QuickAddSheet extends ConsumerStatefulWidget {
     this.initialAmountMinor,
     this.initialNote,
     this.existingTx,
+    this.duplicateFrom,
     this.onV2Reward,
+    this.onDeleted,
   });
 
   final QuickAddMode initialMode;
@@ -79,7 +118,9 @@ class QuickAddSheet extends ConsumerStatefulWidget {
   final int? initialAmountMinor;
   final String? initialNote;
   final TxWithDetails? existingTx;
+  final TxWithDetails? duplicateFrom;
   final void Function(V2RewardInsight reward)? onV2Reward;
+  final void Function(int txId)? onDeleted;
 
   @override
   ConsumerState<QuickAddSheet> createState() => _QuickAddSheetState();
@@ -137,35 +178,12 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
     final settings = ref.read(settingsStreamProvider).value;
     final decimals = settings?.decimalDigits ?? 2;
     final existing = widget.existingTx;
+    final duplicate = widget.duplicateFrom;
 
     if (existing != null) {
-      final tx = existing.transaction;
-      final t = existing.txType;
-      if (t == TxType.income) {
-        _mode = QuickAddMode.income;
-      } else if (t == TxType.transfer) {
-        _mode = QuickAddMode.transfer;
-      } else if (t.isPeopleType) {
-        _mode = QuickAddMode.people;
-      } else {
-        _mode = QuickAddMode.expense;
-      }
-      _peopleType = t.isPeopleType ? t : TxType.lend;
-      _amountCtrl.text = MoneyFormatter.toEditableString(
-        tx.amount,
-        decimalDigits: decimals,
-      );
-      _noteCtrl.text = tx.note ?? '';
-      _walletId = tx.walletId;
-      _toWalletId = tx.toWalletId;
-      _categoryId = tx.categoryId;
-      _personId = tx.personId;
-      _skipWallet = tx.skipWallet;
-      _occurredAt = tx.occurredAt;
-      _dueDate = tx.dueDate;
-      _receiptPath = tx.receiptPath;
-      _showKeypad = false;
-      _selectedTagIds.addAll(existing.tags.map((e) => e.id));
+      _prefillFromTx(existing, isEdit: true, decimals: decimals);
+    } else if (duplicate != null) {
+      _prefillFromTx(duplicate, isEdit: false, decimals: decimals);
     } else {
       _mode = widget.initialMode;
       _peopleType = widget.initialPeopleType ?? TxType.lend;
@@ -190,6 +208,42 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
           decimalDigits: decimals,
         );
       }
+    }
+  }
+
+  void _prefillFromTx(
+    TxWithDetails source, {
+    required bool isEdit,
+    required int decimals,
+  }) {
+    final tx = source.transaction;
+    final t = source.txType;
+    if (t == TxType.income) {
+      _mode = QuickAddMode.income;
+    } else if (t == TxType.transfer) {
+      _mode = QuickAddMode.transfer;
+    } else if (t.isPeopleType) {
+      _mode = QuickAddMode.people;
+    } else {
+      _mode = QuickAddMode.expense;
+    }
+    _peopleType = t.isPeopleType ? t : TxType.lend;
+    _amountCtrl.text = MoneyFormatter.toEditableString(
+      tx.amount,
+      decimalDigits: decimals,
+    );
+    _noteCtrl.text = tx.note ?? '';
+    _walletId = tx.walletId;
+    _toWalletId = tx.toWalletId;
+    _categoryId = tx.categoryId;
+    _personId = tx.personId;
+    _skipWallet = tx.skipWallet;
+    _selectedTagIds.addAll(source.tags.map((e) => e.id));
+    if (isEdit) {
+      _occurredAt = tx.occurredAt;
+      _dueDate = tx.dueDate;
+      _receiptPath = tx.receiptPath;
+      _showKeypad = false;
     }
   }
 
@@ -457,33 +511,32 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
   }
 
   Future<void> _deleteExisting() async {
+    final str = ref.read(appStringsProvider);
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete Transaction?'),
-        content: const Text(
-          'This will reverse its balance impact on the affected wallet and person ledger.',
+        title: Text(str.isBn ? 'ট্র্যাশে পাঠাবেন?' : 'Move to Trash?'),
+        content: Text(
+          str.isBn
+              ? 'এটি ৩০ দিনের জন্য ট্র্যাশে থাকবে এবং ব্যালেন্স আপডেট হবে। চাইলে Undo করতে পারবেন।'
+              : 'It will stay in Trash for 30 days and reverse its balance impact. You can undo right away.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: Text(str.isBn ? 'বাতিল' : 'Cancel'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete'),
+            child: Text(str.isBn ? 'মুছুন' : 'Delete'),
           ),
         ],
       ),
     );
     if (confirm == true) {
-      final oldReceipt = widget.existingTx!.transaction.receiptPath;
-      await ref
-          .read(ledgerDaoProvider)
-          .deleteTransaction(widget.existingTx!.transaction.id);
-      if (oldReceipt != null) {
-        await deleteReceiptFile(oldReceipt);
-      }
+      final txId = widget.existingTx!.transaction.id;
+      await ref.read(ledgerDaoProvider).deleteTransaction(txId);
+      widget.onDeleted?.call(txId);
       if (mounted) Navigator.of(context).pop(true);
     }
   }

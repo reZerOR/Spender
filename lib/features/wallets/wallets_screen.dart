@@ -4,7 +4,9 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/constants/icon_catalog.dart';
+import '../../core/database/app_database.dart';
 import '../../core/database/tables/enums.dart';
+import '../../core/l10n/app_strings.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/liquid_glass_surface.dart';
@@ -14,25 +16,29 @@ import '../transactions/quick_add_sheet.dart';
 import 'wallet_delete_dialog.dart';
 import 'wallet_form_sheet.dart';
 
-class WalletsScreen extends ConsumerWidget {
+class WalletsScreen extends ConsumerStatefulWidget {
   const WalletsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<WalletsScreen> createState() => _WalletsScreenState();
+}
+
+class _WalletsScreenState extends ConsumerState<WalletsScreen> {
+  bool _showArchived = false;
+
+  @override
+  Widget build(BuildContext context) {
     final walletsAsync = ref.watch(activeWalletsProvider);
-    final hiddenAsync = ref.watch(hiddenWalletsProvider);
+    final archivedList =
+        ref.watch(hiddenWalletsProvider).value ?? const <Wallet>[];
+    final str = ref.watch(appStringsProvider);
+    final settings = ref.watch(settingsStreamProvider).value;
     final colors = context.moneyColors;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Wallets'),
+        title: Text(str.wallets),
         actions: [
-          if ((hiddenAsync.value ?? const []).isNotEmpty)
-            TextButton.icon(
-              onPressed: () => context.push('/settings/hidden-wallets'),
-              icon: const Icon(LucideIcons.eyeOff, size: 18),
-              label: Text('Hidden (${hiddenAsync.value!.length})'),
-            ),
           IconButton(
             onPressed: () => showModalBottomSheet(
               context: context,
@@ -42,12 +48,12 @@ class WalletsScreen extends ConsumerWidget {
               builder: (_) => const WalletFormSheet(),
             ),
             icon: const Icon(LucideIcons.plus),
-            tooltip: 'Add Wallet',
+            tooltip: str.addWallet,
           ),
           IconButton(
             onPressed: () => context.push('/settings'),
             icon: const Icon(LucideIcons.settings),
-            tooltip: 'Settings',
+            tooltip: str.settings,
           ),
         ],
       ),
@@ -254,8 +260,13 @@ class WalletsScreen extends ConsumerWidget {
                                             icon: LucideIcons.pencil,
                                           ),
                                           AppPickerOption(
+                                            value: 'archive',
+                                            label: str.archiveWallet,
+                                            icon: LucideIcons.archive,
+                                          ),
+                                          AppPickerOption(
                                             value: 'delete',
-                                            label: 'Delete / Hide',
+                                            label: str.isBn ? 'মুছুন / সরান' : 'Delete',
                                             icon: LucideIcons.trash2,
                                             accentColor: colors.expense,
                                           ),
@@ -278,6 +289,10 @@ class WalletsScreen extends ConsumerWidget {
                                           builder: (_) =>
                                               WalletFormSheet(existing: w),
                                         );
+                                      } else if (action == 'archive') {
+                                        await ref
+                                            .read(ledgerDaoProvider)
+                                            .setWalletHidden(w.id, true);
                                       } else if (action == 'delete') {
                                         await showDeleteWalletFlow(
                                           context: context,
@@ -296,6 +311,74 @@ class WalletsScreen extends ConsumerWidget {
                     ),
                   );
                 }),
+              if (archivedList.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => setState(() => _showArchived = !_showArchived),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          LucideIcons.archive,
+                          size: 16,
+                          color: colors.mutedText,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          formatLocalizedDigits(
+                            '${str.archivedWallets} (${archivedList.length})',
+                            settings,
+                          ),
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleSmall
+                              ?.copyWith(color: colors.mutedText),
+                        ),
+                        const Spacer(),
+                        Icon(
+                          _showArchived
+                              ? LucideIcons.chevronUp
+                              : LucideIcons.chevronDown,
+                          size: 18,
+                          color: colors.mutedText,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (_showArchived)
+                  ...archivedList.map((w) {
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Card(
+                        child: ListTile(
+                          onTap: () => context.push('/wallets/${w.id}'),
+                          leading: CircleAvatar(
+                            backgroundColor:
+                                Color(w.colorHex).withValues(alpha: 0.16),
+                            child: Icon(
+                              IconCatalog.byName(w.iconName),
+                              color: Color(w.colorHex),
+                            ),
+                          ),
+                          title: Text(w.name),
+                          subtitle: MoneyText(w.currentBalance),
+                          trailing: FilledButton.tonal(
+                            onPressed: () => ref
+                                .read(ledgerDaoProvider)
+                                .setWalletHidden(w.id, false),
+                            child: Text(str.unarchive),
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
+              ],
             ],
           );
         },

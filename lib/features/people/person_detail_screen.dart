@@ -302,12 +302,9 @@ class PersonDetailScreen extends ConsumerWidget {
                     child: Column(
                       children: [
                         for (var i = 0; i < items.length; i++) ...[
-                          TransactionTile(
+                          SwipeableTransactionTile(
                             item: items[i],
-                            onTap: () => showQuickAddSheet(
-                              context,
-                              existingTx: items[i],
-                            ),
+                            keyPrefix: 'person',
                           ),
                           if (i < items.length - 1) const Divider(height: 1),
                         ],

@@ -56,8 +56,8 @@ class BackupDao extends DatabaseAccessor<AppDatabase> with _$BackupDaoMixin {
     final allTemplates = await select(quickTemplates).get();
 
     return {
-      'schemaVersion': 2,
-      'appVersion': '1.0.0',
+      'schemaVersion': 3,
+      'appVersion': '2.0.0',
       'exportedAt': DateTime.now().toUtc().toIso8601String(),
       'settings': {
         'currencyCode': settings.currencyCode,
@@ -67,6 +67,10 @@ class BackupDao extends DatabaseAccessor<AppDatabase> with _$BackupDaoMixin {
         'monthlyBudgetMinor': settings.monthlyBudgetMinor,
         'budgetAlertPercent': settings.budgetAlertPercent,
         'weeklyDigestEnabled': settings.weeklyDigestEnabled,
+        'cashCheckInEnabled': settings.cashCheckInEnabled,
+        'privacyMode': settings.privacyMode,
+        'languageCode': settings.languageCode,
+        'banglaDigits': settings.banglaDigits,
       },
       'wallets': allWallets
           .map(
@@ -137,6 +141,7 @@ class BackupDao extends DatabaseAccessor<AppDatabase> with _$BackupDaoMixin {
               'dueDate': tx.dueDate?.toUtc().toIso8601String(),
               'note': tx.note,
               'receiptPath': tx.receiptPath,
+              'deletedAt': tx.deletedAt?.toUtc().toIso8601String(),
               'createdAt': tx.createdAt.toUtc().toIso8601String(),
               'updatedAt': tx.updatedAt.toUtc().toIso8601String(),
             },
@@ -214,7 +219,7 @@ class BackupDao extends DatabaseAccessor<AppDatabase> with _$BackupDaoMixin {
 
   BackupPreview parsePreview(Map<String, dynamic> data) {
     final version = data['schemaVersion'];
-    if (version is! int || (version != 1 && version != 2)) {
+    if (version is! int || version < 1 || version > 3) {
       throw const FormatException('Unsupported backup schema version.');
     }
     if (data['wallets'] is! List ||
@@ -273,7 +278,19 @@ class BackupDao extends DatabaseAccessor<AppDatabase> with _$BackupDaoMixin {
                 (settingsMap['budgetAlertPercent'] as int?) ?? 80,
               ),
               weeklyDigestEnabled: Value(
-                (settingsMap['weeklyDigestEnabled'] as bool?) ?? true,
+                (settingsMap['weeklyDigestEnabled'] as bool?) ?? false,
+              ),
+              cashCheckInEnabled: Value(
+                (settingsMap['cashCheckInEnabled'] as bool?) ?? false,
+              ),
+              privacyMode: Value(
+                (settingsMap['privacyMode'] as bool?) ?? false,
+              ),
+              languageCode: Value(
+                (settingsMap['languageCode'] as String?) ?? 'en',
+              ),
+              banglaDigits: Value(
+                (settingsMap['banglaDigits'] as bool?) ?? false,
               ),
               onboardingDone: const Value(true),
             ),
@@ -375,6 +392,11 @@ class BackupDao extends DatabaseAccessor<AppDatabase> with _$BackupDaoMixin {
               ),
               note: Value(tx['note'] as String?),
               receiptPath: Value(tx['receiptPath'] as String?),
+              deletedAt: Value(
+                tx['deletedAt'] != null
+                    ? DateTime.parse(tx['deletedAt'] as String).toLocal()
+                    : null,
+              ),
               createdAt: Value(
                 DateTime.parse(tx['createdAt'] as String).toLocal(),
               ),

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/l10n/app_strings.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 
@@ -55,6 +56,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsStreamProvider).value;
+    final str = ref.watch(appStringsProvider);
 
     return Scaffold(
       body: SafeArea(
@@ -70,7 +72,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
               ),
               const SizedBox(height: 16),
               Text(
-                'Spendar Locked',
+                str.isBn ? 'স্পেন্ডার লক করা আছে' : 'Spendar Locked',
                 style: Theme.of(context)
                     .textTheme
                     .headlineSmall
@@ -85,7 +87,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                 textAlign: TextAlign.center,
                 onSubmitted: (_) => _verifyPin(),
                 decoration: InputDecoration(
-                  labelText: 'Enter PIN',
+                  labelText: str.isBn ? 'পিন দিন' : 'Enter PIN',
                   errorText: _error,
                   counterText: '',
                 ),
@@ -95,7 +97,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                 width: double.infinity,
                 child: FilledButton(
                   onPressed: _verifyPin,
-                  child: const Text('Unlock'),
+                  child: Text(str.isBn ? 'আনলক করুন' : 'Unlock'),
                 ),
               ),
               if (settings?.biometricEnabled == true) ...[
@@ -103,7 +105,11 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                 TextButton.icon(
                   onPressed: _tryBiometric,
                   icon: const Icon(LucideIcons.fingerprintPattern),
-                  label: const Text('Use Fingerprint / Biometric'),
+                  label: Text(
+                    str.isBn
+                        ? 'ফিঙ্গারপ্রিন্ট / বায়োমেট্রিক ব্যবহার করুন'
+                        : 'Use Fingerprint / Biometric',
+                  ),
                 ),
               ],
             ],

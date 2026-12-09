@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/constants/icon_catalog.dart';
 import '../../core/database/app_database.dart';
 import '../../core/database/daos/ledger_dao.dart';
+import '../../core/l10n/app_strings.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/money_formatter.dart';
@@ -209,6 +210,7 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
     final expenseCats =
         ref.watch(expenseCategoriesProvider).value ?? const <Category>[];
     final colors = context.moneyColors;
+    final str = ref.watch(appStringsProvider);
     final primary = Theme.of(context).colorScheme.primary;
 
     final start = DateTime(_month.year, _month.month, 1);
@@ -216,7 +218,7 @@ class _BudgetsScreenState extends ConsumerState<BudgetsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Monthly Budgets'),
+        title: Text(str.monthlyBudgets),
         actions: [
           IconButton(
             tooltip: 'Copy Previous Month',

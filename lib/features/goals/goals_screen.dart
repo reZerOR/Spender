@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/constants/icon_catalog.dart';
 import '../../core/database/app_database.dart';
+import '../../core/l10n/app_strings.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/money_formatter.dart';
@@ -281,11 +282,12 @@ class GoalsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final goalsAsync = ref.watch(savingsGoalsProvider);
+    final str = ref.watch(appStringsProvider);
     final colors = context.moneyColors;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Savings Goals'),
+        title: Text(str.savingsGoals),
         actions: [
           IconButton(
             onPressed: () => _showCreateGoalSheet(context, ref),

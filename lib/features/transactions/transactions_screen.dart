@@ -10,14 +10,17 @@ import '../../core/constants/icon_catalog.dart';
 import '../../core/database/app_database.dart';
 import '../../core/database/daos/ledger_dao.dart';
 import '../../core/database/tables/enums.dart';
+import '../../core/l10n/app_strings.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/services/csv_export_service.dart';
+import '../../core/services/pdf_statement_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/liquid_glass_surface.dart';
 import '../../core/widgets/money_text.dart';
 import '../../core/widgets/option_picker_sheet.dart';
 import '../../core/widgets/slide_date_range_sheet.dart';
 import 'quick_add_sheet.dart';
+import 'trash_screen.dart';
 import 'widgets/transaction_tile.dart';
 
 class _TxFilterNotifier extends Notifier<TxFilter> {
@@ -248,6 +251,9 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
         ref.watch(allCategoriesProvider).value ?? const <Category>[];
     final people = ref.watch(peopleStreamProvider).value ?? const <Person>[];
     final settings = ref.watch(settingsStreamProvider).value;
+    final str = ref.watch(appStringsProvider);
+    final trashedCount =
+        ref.watch(trashedTransactionsProvider).value?.length ?? 0;
     final colors = context.moneyColors;
 
     final hasFilters = filter.type != null ||
@@ -259,30 +265,89 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Transactions'),
+        title: Text(str.transactions),
         actions: [
           IconButton(
-            tooltip: 'Export CSV',
+            tooltip: str.trash,
+            onPressed: () => context.push('/trash'),
+            icon: Badge(
+              isLabelVisible: trashedCount > 0,
+              label: Text('$trashedCount'),
+              child: const Icon(LucideIcons.trash2),
+            ),
+          ),
+          IconButton(
+            tooltip: str.isBn ? 'এক্সপোর্ট (CSV / PDF)' : 'Export CSV / PDF',
             icon: const Icon(LucideIcons.download),
             onPressed: () async {
               final items = txsAsync.value ?? const <TxWithDetails>[];
+              final pick = await showAppOptionPickerSheet<String>(
+                context,
+                title: str.isBn ? 'এক্সপোর্ট ফরম্যাট' : 'Export Transactions',
+                selectedValue: '',
+                options: [
+                  AppPickerOption(
+                    value: 'csv',
+                    label: str.exportCsv,
+                    icon: LucideIcons.fileSpreadsheet,
+                  ),
+                  AppPickerOption(
+                    value: 'pdf',
+                    label: str.exportPdf,
+                    icon: LucideIcons.fileText,
+                  ),
+                ],
+              );
+              if (!context.mounted || pick == null) return;
               if (items.isEmpty) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('No transactions to export.')),
+                  SnackBar(
+                    content: Text(
+                      str.isBn
+                          ? 'এক্সপোর্ট করার মতো কোনো লেনদেন নেই।'
+                          : 'No transactions to export.',
+                    ),
+                  ),
                 );
                 return;
               }
-              await CsvExportService.exportAndShare(
-                items: items,
-                currencyCode: settings?.currencyCode ?? 'BDT',
-                decimalDigits: settings?.decimalDigits ?? 2,
-              );
+              if (pick.value == 'csv') {
+                await CsvExportService.exportAndShare(
+                  items: items,
+                  currencyCode: settings?.currencyCode ?? 'BDT',
+                  decimalDigits: settings?.decimalDigits ?? 2,
+                );
+              } else if (pick.value == 'pdf') {
+                final anchor = filter.startDate ?? DateTime.now();
+                final start = DateTime(anchor.year, anchor.month, 1);
+                final end = DateTime(anchor.year, anchor.month + 1, 0, 23, 59, 59);
+                final analytics = await ref
+                    .read(analyticsDaoProvider)
+                    .watchPeriodAnalytics(
+                      start: start,
+                      end: end,
+                      groupByMonth: false,
+                    )
+                    .first;
+                final insights = await ref
+                    .read(analyticsDaoProvider)
+                    .watchMonthlyInsights(start)
+                    .first;
+                await PdfStatementService.exportMonthlyStatement(
+                  periodStart: start,
+                  currencyCode: settings?.currencyCode ?? 'BDT',
+                  decimalDigits: settings?.decimalDigits ?? 2,
+                  analytics: analytics,
+                  transactions: items,
+                  insights: insights,
+                );
+              }
             },
           ),
           IconButton(
             onPressed: () => context.push('/settings'),
             icon: const Icon(LucideIcons.settings),
-            tooltip: 'Settings',
+            tooltip: str.settings,
           ),
         ],
       ),
@@ -552,12 +617,9 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                             child: Column(
                               children: [
                                 for (var i = 0; i < entry.value.length; i++) ...[
-                                  TransactionTile(
+                                  SwipeableTransactionTile(
                                     item: entry.value[i],
-                                    onTap: () => showQuickAddSheet(
-                                      context,
-                                      existingTx: entry.value[i],
-                                    ),
+                                    keyPrefix: 'txns',
                                   ),
                                   if (i < entry.value.length - 1)
                                     const Divider(height: 1),

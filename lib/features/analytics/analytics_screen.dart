@@ -6,9 +6,12 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/constants/icon_catalog.dart';
+import '../../core/database/app_database.dart';
 import '../../core/database/daos/analytics_dao.dart';
 import '../../core/database/daos/ledger_dao.dart';
+import '../../core/l10n/app_strings.dart';
 import '../../core/providers/app_providers.dart';
+import '../../core/services/pdf_statement_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/money_text.dart';
 import '../engagement/activity_heatmap.dart';
@@ -48,6 +51,11 @@ final periodAnalyticsProvider = StreamProvider.autoDispose
         end: query.end,
         groupByMonth: query.groupByMonth,
       );
+});
+
+final monthlyInsightsProvider = StreamProvider.autoDispose
+    .family<MonthlyInsights, DateTime>((ref, anchor) {
+  return ref.watch(analyticsDaoProvider).watchMonthlyInsights(anchor);
 });
 
 class AnalyticsScreen extends ConsumerStatefulWidget {
@@ -90,15 +98,45 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
       ),
     );
     final colors = context.moneyColors;
+    final settings = ref.watch(settingsStreamProvider).value;
+    final str = ref.watch(appStringsProvider);
+    final insightsAsync = !_yearly
+        ? ref.watch(monthlyInsightsProvider(_anchor))
+        : null;
 
     final periodTitle = _yearly
-        ? '${_anchor.year}'
-        : DateFormat('MMMM yyyy').format(_anchor);
+        ? formatLocalizedDigits('${_anchor.year}', settings)
+        : formatLocalizedDigits(
+            DateFormat('MMMM yyyy').format(_anchor),
+            settings,
+          );
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Analytics'),
+        title: Text(str.analytics),
         actions: [
+          IconButton(
+            tooltip: str.exportPdf,
+            icon: const Icon(LucideIcons.fileText),
+            onPressed: () async {
+              final data = analyticsAsync.value;
+              if (data == null) return;
+              final txs = await ref
+                  .read(ledgerDaoProvider)
+                  .watchTransactions(
+                    TxFilter(startDate: _start, endDate: _end),
+                  )
+                  .first;
+              await PdfStatementService.exportMonthlyStatement(
+                periodStart: _start,
+                currencyCode: settings?.currencyCode ?? 'BDT',
+                decimalDigits: settings?.decimalDigits ?? 2,
+                analytics: data,
+                transactions: txs,
+                insights: insightsAsync?.value,
+              );
+            },
+          ),
           IconButton(
             onPressed: () => showShareSummarySheet(
               context,
@@ -226,12 +264,21 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                   ),
                   const SizedBox(height: 18),
 
+                  if (!_yearly && insightsAsync?.value != null) ...[
+                    _MonthlyInsightsSection(
+                      insights: insightsAsync!.value!,
+                      settings: settings,
+                      str: str,
+                    ),
+                    const SizedBox(height: 18),
+                  ],
+
                   // Full 52-week GitHub-style Activity Heatmap
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'Activity Heatmap (1 Year)',
+                        str.activityHeatmap,
                         style: Theme.of(context)
                             .textTheme
                             .titleMedium
@@ -598,6 +645,271 @@ class _CashflowBarChart extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+class _MonthlyInsightsSection extends StatelessWidget {
+  const _MonthlyInsightsSection({
+    required this.insights,
+    required this.settings,
+    required this.str,
+  });
+
+  final MonthlyInsights insights;
+  final AppSetting? settings;
+  final AppStrings str;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.moneyColors;
+    final budgetCap = settings?.monthlyBudgetMinor ?? 0;
+    final expDeltaPct = insights.expenseChangePercent;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          str.monthlyReview,
+          style: Theme.of(context)
+              .textTheme
+              .titleMedium
+              ?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        str.avgDailySpend,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: colors.mutedText,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      MoneyText(
+                        insights.avgDailySpend,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        str.monthForecast,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: colors.mutedText,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      MoneyText(
+                        insights.projectedMonthExpense,
+                        color: budgetCap > 0 &&
+                                insights.projectedMonthExpense > budgetCap
+                            ? colors.expense
+                            : null,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (expDeltaPct != null || insights.topCategoryChange != null) ...[
+          const SizedBox(height: 8),
+          Card(
+            color: colors.softSurface,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (expDeltaPct != null)
+                    Row(
+                      children: [
+                        Icon(
+                          expDeltaPct > 0
+                              ? LucideIcons.trendingUp
+                              : LucideIcons.trendingDown,
+                          size: 16,
+                          color:
+                              expDeltaPct > 0 ? colors.expense : colors.income,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            formatLocalizedDigits(
+                              str.isBn
+                                  ? 'খরচ ${expDeltaPct >= 0 ? '+' : ''}${expDeltaPct.toStringAsFixed(0)}% ${str.vsLastMonth}'
+                                  : 'Spending ${expDeltaPct >= 0 ? '+' : ''}${expDeltaPct.toStringAsFixed(0)}% ${str.vsLastMonth}',
+                              settings,
+                            ),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  if (insights.topCategoryChange != null) ...[
+                    if (expDeltaPct != null) const SizedBox(height: 6),
+                    Text(
+                      () {
+                        final delta = insights.topCategoryChange!;
+                        final pct = delta.percentChange;
+                        final pctText = pct != null
+                            ? ' (${pct >= 0 ? '+' : ''}${pct.toStringAsFixed(0)}%)'
+                            : '';
+                        return formatLocalizedDigits(
+                          str.isBn
+                              ? 'সবচেয়ে বড় পরিবর্তন: ${delta.category.name}$pctText'
+                              : 'Biggest shift: ${delta.category.name}$pctText',
+                          settings,
+                        );
+                      }(),
+                      style: TextStyle(fontSize: 12, color: colors.mutedText),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+        if (insights.topPayees.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    str.topPayees,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  for (var i = 0; i < insights.topPayees.length; i++) ...[
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              formatLocalizedDigits(
+                                '${insights.topPayees[i].name} · ${insights.topPayees[i].count}×',
+                                settings,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 13),
+                            ),
+                          ),
+                          MoneyText(
+                            insights.topPayees[i].totalAmount,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (i < insights.topPayees.length - 1)
+                      Divider(height: 1, color: colors.hairline),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+        if (insights.unusualAlerts.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Card(
+            color: colors.warning.withValues(alpha: 0.1),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        LucideIcons.triangleAlert,
+                        size: 16,
+                        color: colors.warning,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        str.unusualSpend,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: colors.warning,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  for (final alert in insights.unusualAlerts)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              formatLocalizedDigits(
+                                '${alert.title} — ${alert.subtitle}',
+                                settings,
+                              ),
+                              style: const TextStyle(fontSize: 12.5),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          MoneyText(
+                            alert.amount,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

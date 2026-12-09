@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/constants/icon_catalog.dart';
 import '../../core/database/app_database.dart';
 import '../../core/database/tables/enums.dart';
+import '../../core/l10n/app_strings.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/money_formatter.dart';
@@ -222,13 +223,14 @@ class RecurringScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final rulesAsync = ref.watch(recurringRulesProvider);
+    final str = ref.watch(appStringsProvider);
     final colors = context.moneyColors;
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Recurring Bills & Salary'),
+        title: Text(str.recurringBills),
         actions: [
           IconButton(
             onPressed: () => _showCreateSheet(context, ref),
